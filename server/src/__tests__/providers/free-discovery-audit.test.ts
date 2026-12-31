@@ -1,0 +1,174 @@
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import type { Express } from 'express';
+import { createApp } from '../../app.js';
+import { initDb, getDb } from '../../db/index.js';
+import { getAllProviders, getProvider } from '../../providers/index.js';
+import { FreeRouteProvider } from '../../providers/free-route.js';
+import { acceptsVerifiedFreeModel, requiresFreeAlias } from '../../services/local-catalog.js';
+import { isModelCatalogSource } from '../../services/model-discovery.js';
+import { specialistUrls } from '../../services/specialist-catalog.js';
+import { SEARCH_PLATFORMS } from '../../lib/search-platforms.js';
+import { mintDashboardToken } from '../helpers/auth.js';
+
+async function postJson(app: Express, path: string, token: string, body: unknown) {
+  const server = app.listen(0, '127.0.0.1');
+  if (!server.listening) await new Promise<void>(resolve => server.once('listening', () => resolve()));
+  const addr = server.address() as { port: number };
+  try {
+    const res = await fetch(`http://127.0.0.1:${addr.port}${path}`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(body),
+    });
+    return { status: res.status, body: await res.json() };
+  } finally {
+    server.close();
+  }
+}
+
+describe('Free-model discovery audit across all providers', () => {
+  it('covers every registered FreeRouteProvider in aliasRules', () => {
+    const freeRouteProviders = getAllProviders().filter(p => p instanceof FreeRouteProvider);
+    expect(freeRouteProviders.length).toBeGreaterThanOrEqual(4);
+    for (const p of freeRouteProviders) {
+      expect(requiresFreeAlias(p.platform), p.platform).toBe(true);
+    }
+  });
+
+  it('enforces alias rules for all 10 free-alias providers', () => {
+    const cases: Array<{ platform: string; freeId: string; paidId: string }> = [
+      { platform: 'openrouter', freeId: 'meta/llama-3.3-70b:free', paidId: 'meta/llama-3.3-70b' },
+      { platform: 'orcarouter', freeId: 'meta/llama-3.3-70b-free', paidId: 'meta/llama-3.3-70b' },
+      { platform: 'unorouter', freeId: 'meta/llama-3.3-70b:free', paidId: 'meta/llama-3.3-70b' },
+      { platform: 'tokenharbor', freeId: 'llama-3.3-70b:free', paidId: 'llama-3.3-70b' },
+      { platform: 'mixlayer', freeId: 'meta/llama-3.3-70b-free', paidId: 'meta/llama-3.3-70b' },
+      { platform: 'nagaai', freeId: 'meta/llama-3.3-70b:free', paidId: 'meta/llama-3.3-70b' },
+      { platform: 'numes', freeId: 'meta/llama-3.3-70b:free', paidId: 'meta/llama-3.3-70b' },
+      { platform: 'kilo', freeId: 'meta/llama-3.3-70b:free', paidId: 'meta/llama-3.3-70b' },
+      { platform: 'routeway', freeId: 'meta/llama-3.3-70b:free', paidId: 'meta/llama-3.3-70b' },
+      { platform: 'bazaarlink', freeId: 'auto:free', paidId: 'deepseek/deepseek-v4-flash' },
+    ];
+    for (const { platform, freeId, paidId } of cases) {
+      expect(requiresFreeAlias(platform), platform).toBe(true);
+      expect(acceptsVerifiedFreeModel(platform, { id: freeId }), `${platform} accepts ${freeId}`).toBe(true);
+      expect(acceptsVerifiedFreeModel(platform, { id: paidId }), `${platform} rejects ${paidId}`).toBe(false);
+      expect(
+        acceptsVerifiedFreeModel(platform, { id: freeId, isFree: false, priceNote: '$1/M in' }),
+        `${platform} rejects explicit paid metadata on ${freeId}`,
+      ).toBe(false);
+    }
+  });
+
+  it('points kilo modelsUrl at /api/gateway/models instead of /v1/models', () => {
+    const kilo = getProvider('kilo');
+    expect(kilo && isModelCatalogSource(kilo)).toBe(true);
+    if (kilo && isModelCatalogSource(kilo)) {
+      expect(kilo.modelsUrl).toBe('https://api.kilo.ai/api/gateway/models');
+    }
+  });
+
+  it('accepts documented free-policy providers and rejects explicit paid metadata', () => {
+    for (const platform of ['ovh', 'aihorde', 'nvidia']) {
+      expect(acceptsVerifiedFreeModel(platform, { id: 'meta-llama/llama-3.3-70b' }), platform).toBe(true);
+      expect(
+        acceptsVerifiedFreeModel(platform, { id: 'meta-llama/llama-3.3-70b', isFree: false, priceNote: '$2/M' }),
+        `${platform} rejects paid`,
+      ).toBe(false);
+    }
+    expect(acceptsVerifiedFreeModel('google', { id: 'gemini-2.5-flash' })).toBe(true);
+    expect(acceptsVerifiedFreeModel('google', { id: 'gemma-3-27b-it' })).toBe(true);
+    expect(acceptsVerifiedFreeModel('google', { id: 'gemini-2.5-pro' })).toBe(false);
+    expect(
+      acceptsVerifiedFreeModel('google', { id: 'gemini-2.5-flash', isFree: false, priceNote: '$0.30/M' }),
+    ).toBe(false);
+  });
+
+  it('accounts for all 136 registered providers (101 std + 9 specialist + 26 non-listing)', () => {
+    const all = getAllProviders();
+    const std = all.filter(p => isModelCatalogSource(p));
+    const spec = all.filter(p => !isModelCatalogSource(p) && specialistUrls.has(p.platform));
+    const nonListing = all.filter(p => !isModelCatalogSource(p) && !specialistUrls.has(p.platform));
+    expect(all.length).toBe(136);
+    expect(std.length).toBe(101);
+    expect(spec.length).toBe(9);
+    expect(nonListing.length).toBe(26);
+    const searchNonListing = nonListing.filter(p => (SEARCH_PLATFORMS as readonly string[]).includes(p.platform));
+    expect(searchNonListing.length).toBe(11);
+    expect(nonListing.some(p => p.platform === 'stackbilt')).toBe(true);
+  });
+});
+
+describe('POST /api/keys/test pre-save key validation', () => {
+  let app: Express;
+  let dashToken: string;
+
+  beforeEach(() => {
+    process.env.ENCRYPTION_KEY = '0'.repeat(64);
+    initDb(':memory:');
+    app = createApp();
+    dashToken = mintDashboardToken();
+  });
+
+  afterEach(() => {
+    getDb().close();
+    vi.restoreAllMocks();
+  });
+
+  it('returns healthy, invalid, unverifiable and error without leaking secrets', async () => {
+    const rime = await postJson(app, '/api/keys/test', dashToken, {
+      platform: 'rime',
+      apiKey: 'rime-super-secret',
+    });
+    expect(rime.status).toBe(200);
+    expect(rime.body).toMatchObject({
+      valid: null,
+      status: 'unverifiable',
+      supportsKeyValidation: false,
+      error: null,
+    });
+    expect(JSON.stringify(rime.body)).not.toContain('rime-super-secret');
+
+    const groq = getProvider('groq')!;
+    const spy = vi.spyOn(groq, 'validateKey');
+
+    spy.mockResolvedValueOnce(true);
+    const ok = await postJson(app, '/api/keys/test', dashToken, {
+      platform: 'groq',
+      apiKey: 'gsk-valid-secret',
+    });
+    expect(ok.status).toBe(200);
+    expect(ok.body).toMatchObject({ valid: true, status: 'healthy', supportsKeyValidation: true, error: null });
+    expect(JSON.stringify(ok.body)).not.toContain('gsk-valid-secret');
+
+    spy.mockResolvedValueOnce({ valid: false, error: 'Invalid API key' });
+    const bad = await postJson(app, '/api/keys/test', dashToken, {
+      platform: 'groq',
+      apiKey: 'gsk-bad-secret',
+    });
+    expect(bad.status).toBe(200);
+    expect(bad.body).toMatchObject({
+      valid: false,
+      status: 'invalid',
+      supportsKeyValidation: true,
+      error: 'Invalid API key',
+    });
+    expect(JSON.stringify(bad.body)).not.toContain('gsk-bad-secret');
+
+    spy.mockRejectedValueOnce(new Error('Upstream returned 500'));
+    const err = await postJson(app, '/api/keys/test', dashToken, {
+      platform: 'groq',
+      apiKey: 'gsk-err-secret',
+    });
+    expect(err.status).toBe(200);
+    expect(err.body).toMatchObject({
+      valid: null,
+      status: 'error',
+      supportsKeyValidation: true,
+      error: 'Upstream returned 500',
+    });
+    expect(JSON.stringify(err.body)).not.toContain('gsk-err-secret');
+  });
+});

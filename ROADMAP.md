@@ -29,13 +29,15 @@
 
 ## v0.4 – Provider Management
 
-- [ ] Standardizovat rozhraní provider adaptérů.
-- [ ] Umožnit přidávání OpenAI-compatible providerů bez změny zdrojového kódu.
-- [ ] Přidat test připojení a ověření API klíče.
-- [ ] Přidat správu více autorizovaných klíčů a účtů v mezích pravidel providerů.
-- [ ] Automaticky detekovat capabilities a kontextové okno.
-- [ ] Přidat stav poskytovatele a poslední chybu.
-- [ ] Vytvořit dokumentaci pro komunitní adaptéry.
+- [x] Standardizovat rozhraní provider adaptérů.
+- [x] Umožnit přidávání OpenAI-compatible providerů bez změny zdrojového kódu.
+- [x] Přidat test připojení a ověření API klíče.
+- [x] Přidat správu více autorizovaných klíčů a účtů v mezích pravidel providerů.
+- [x] Automaticky detekovat capabilities a kontextové okno.
+- [x] Přidat stav poskytovatele a poslední chybu.
+- [x] Vytvořit dokumentaci pro komunitní adaptéry.
+
+[Dokumentace adaptérů](docs/en/architecture/07-provider-adapters.md)
 
 ## v0.5 – Smart Routing Engine 2.0
 

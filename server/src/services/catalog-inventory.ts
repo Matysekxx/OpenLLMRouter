@@ -1,3 +1,9 @@
+import { spaceListings } from './media-hfspaces.js';
+import { actorListings } from './media-apify.js';
+import { cloudinaryListings } from './media.js';
+import { clipListings } from './embeddings.js';
+import { specialistKind, specialistUrls } from './specialist-catalog.js';
+import { SEARCH_PLATFORMS } from '../lib/search-platforms.js';
 import type { CatalogAccount, CatalogInventoryPage, CatalogListing, CatalogPrice as Price, CatalogProvider } from '@openllmrouter/shared/catalog.js';
 import type { Db } from '../db/types.js';
 import { getAllProviders } from '../providers/index.js';
@@ -5,7 +11,7 @@ import { isModelCatalogSource } from './model-discovery.js';
 import { nativeCatalogEntry, toDiscovered, type DiscoveredModel } from './catalog-parser.js';
 import { acceptsVerifiedFreeModel, qualifiedCheckpointId } from './local-catalog.js';
 
-export type Candidate = DiscoveredModel & { pricing: Price; reason: string | null };
+export type Candidate = DiscoveredModel & { resourceKind?: string; pricing: Price; reason: string | null };
 
 function priceClass(platform: string, model: DiscoveredModel, raw: Record<string, unknown>): Price {
   const hint = String(raw.pricing_type ?? raw.plan ?? model.priceNote ?? '').trim().toLowerCase();
@@ -28,15 +34,17 @@ export function inventoryCandidates(platform: string, entries: unknown[]): Candi
     const fallback = platform === 'google' && typeof record.name === 'string'
       ? { ...record, id: record.name.replace(/^models\//, '') }
       : platform === 'cloudflare' ? { ...record, id: record.name } : raw;
-    const model = toDiscovered(native ?? fallback);
+    const model = toDiscovered(platform === 'pinecone' ? { ...record, id: record.model }
+      : platform === 'sttai' ? { ...record, id: record.slug } : native ?? fallback);
+    const resourceKind = specialistKind(platform, record);
     if (!model || model.id.length > 256 || /\p{Cc}/u.test(model.id)) throw new Error('Malformed model listing');
     const pricing = priceClass(platform, model, record);
-    const reason = !native ? 'unsupported_task' : model.kind ? 'non_chat' : pricing === 'verified_free' ? null : pricing;
+    const reason = record.available === false ? 'unavailable' : resourceKind ? 'non_chat' : !native ? 'unsupported_task' : model.kind ? 'non_chat' : pricing === 'verified_free' ? null : pricing;
     const previous = found.get(model.id);
     if (previous && (previous.pricing !== pricing || previous.reason !== reason)) {
       previous.pricing = previous.pricing === 'paid' || pricing === 'paid' ? 'paid' : 'unknown';
       previous.reason = 'conflicting_metadata';
-    } else if (!previous) found.set(model.id, { ...model, pricing, reason });
+    } else if (!previous) found.set(model.id, { ...model, resourceKind, pricing, reason });
   }
   return [...found.values()];
 }
@@ -53,7 +61,7 @@ export function recordScan(db: Db, keyId: number, rows: Candidate[] | null, erro
     const insert = db.prepare(`INSERT OR REPLACE INTO catalog_entries
       (key_id,model_id,kind,pricing,reason,context_window,vision,tools,last_seen_ms,retired)
       VALUES (?,?,?,?,?,?,?,?,?,0)`);
-    for (const row of rows) insert.run(keyId, row.id, row.kind ?? (row.reason === 'unsupported_task' ? 'other' : 'chat'),
+    for (const row of rows) insert.run(keyId, row.id, row.resourceKind ?? row.kind ?? (row.reason === 'unsupported_task' ? 'other' : 'chat'),
       row.pricing, row.reason, row.contextWindow ?? null, row.vision == null ? null : +row.vision,
       row.tools == null ? null : +row.tools, now);
   })();
@@ -68,7 +76,7 @@ export function inventoryDirectory(db: Db): CatalogProvider[] {
     LEFT JOIN catalog_entries e ON e.key_id=k.id AND e.retired=0 GROUP BY k.id`).all() as
     Array<CatalogAccount & { platform: string }>;
   const providers = getAllProviders().map(p => ({
-    platform: String(p.platform), name: p.name, listing: isModelCatalogSource(p),
+    platform: String(p.platform), name: p.name, listing: specialistUrls.has(p.platform) || isModelCatalogSource(p),
   }));
 
   for (const key of keys) if (!providers.some(p => p.platform === key.platform))
@@ -78,7 +86,19 @@ export function inventoryDirectory(db: Db): CatalogProvider[] {
 
 export function inventoryPage(db: Db, filter: { platform?: string; pricing?: string; q?: string; offset: number; keyId?: number }): CatalogInventoryPage {
   const pinned = getAllProviders().flatMap(p =>
-    'localModelIds' in p && Array.isArray(p.localModelIds) ? p.localModelIds.map(id => [p.platform, id]) : []);
+    'localModelIds' in p && Array.isArray(p.localModelIds) ? p.localModelIds.map(id => [String(p.platform), id, 'chat']) : []);
+  for (const [platform, items] of Object.entries({
+    hfspaces: spaceListings(), apify: actorListings(), cloudinary: cloudinaryListings(), roboflow: clipListings(),
+  })) for (const [id, kind] of items) pinned.push([platform, id, kind]);
+  pinned.push(
+    ['halx','THX-01','decision'], ['classifierdev','jev-latest','decision'],
+    ...['clef','nimble','tev1'].map(id => ['aisense',id,'decision']),
+    ['tanod','nli-deberta-v3-xsmall','decision'], ['apiverve','sentimentanalysis','decision'],
+    ['speechflow','speechflow-asr','transcription'], ['toshiv','toshiv-v1','image'],
+    ['freetts','neural-tts','audio'], ['rime','coda','audio'], ['rime','mistv3','audio'],
+    ['rime','rime-stt','transcription'], ['speechify','simba-3.2','audio'],
+    ...SEARCH_PLATFORMS.map(p => [p, `${p}-search`, 'search'] as [string, string, string]),
+  );
   const query = `WITH inventory AS (
     SELECT k.platform, k.id AS keyId, e.model_id AS modelId, e.kind, e.pricing,
       CASE WHEN e.retired THEN 'retired' ELSE e.reason END AS reason,
@@ -88,9 +108,11 @@ export function inventoryPage(db: Db, filter: { platform?: string; pricing?: str
     SELECT platform, key_id, model_id, 'chat' AS kind, context_window, supports_vision, supports_tools FROM models
     UNION ALL SELECT platform,key_id,model_id,'embedding',NULL,NULL,NULL FROM embedding_models
     UNION ALL SELECT platform,key_id,model_id,modality,NULL,NULL,NULL FROM media_models
-    UNION ALL SELECT json_extract(value,'$[0]'),NULL,json_extract(value,'$[1]'),'chat',NULL,NULL,NULL
+    UNION ALL SELECT json_extract(value,'$[0]'),NULL,json_extract(value,'$[1]'),json_extract(value,'$[2]'),NULL,NULL,NULL
     FROM json_each(@pinned) WHERE NOT EXISTS (
-      SELECT 1 FROM models WHERE platform=json_extract(value,'$[0]') AND model_id=json_extract(value,'$[1]'))
+      SELECT 1 FROM models WHERE platform=json_extract(value,'$[0]') AND model_id=json_extract(value,'$[1]')
+      UNION ALL SELECT 1 FROM media_models WHERE platform=json_extract(value,'$[0]') AND model_id=json_extract(value,'$[1]')
+      UNION ALL SELECT 1 FROM embedding_models WHERE platform=json_extract(value,'$[0]') AND model_id=json_extract(value,'$[1]'))
   ), combined AS (
     SELECT * FROM inventory UNION ALL
     SELECT platform,key_id,model_id,kind,'unknown','local',context_window,supports_vision,supports_tools,NULL FROM local l

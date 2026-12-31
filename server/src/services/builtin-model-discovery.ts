@@ -1,3 +1,4 @@
+import { specialistEntries, specialistUrls } from './specialist-catalog.js';
 import { catalogFilter } from './catalog-filters.js';
 import { assessProviderUrl } from '../lib/url-guard.js';
 import { inventoryCandidates, recordScan, type Candidate } from './catalog-inventory.js';
@@ -243,20 +244,24 @@ async function scanPlatform(db: Db, platform: string, result: BuiltinDiscoveryRe
   const keys = usableKeys(db, platform);
   if (!keys.length) return;
   const adapter = getProvider(platform as Platform);
-  if (platform !== 'custom' && !isModelCatalogSource(adapter)) return;
+  const specialist = specialistUrls.has(platform);
+  if (!specialist && platform !== 'custom' && !isModelCatalogSource(adapter)) return;
   result.platforms++;
   const live = new Map<string, Candidate>();
   const blocked = new Set<string>();
   let complete = true;
-  const chat = platform !== 'custom' && adapter?.supportsChat !== false;
+  const chat = !specialist && platform !== 'custom' && adapter?.supportsChat !== false;
   for (const key of keys) {
     try {
       if (platform === 'custom' && (!key.base_url || !(await assessProviderUrl(key.base_url)).allowed))
         throw new Error('Rejected endpoint');
       const provider = resolveProvider(platform as Platform, key.base_url);
-      if (!isModelCatalogSource(provider)) throw new Error('No catalog adapter');
       const secret = decrypt(key.encrypted_key, key.iv, key.auth_tag);
-      const entries = await withKeyProxy(decryptProxyUrl(key), () => fetchCatalogEntries(provider, secret, platform, platform));
+      const entries = await withKeyProxy(decryptProxyUrl(key), () => {
+        if (specialist) return specialistEntries(platform, secret);
+        if (!isModelCatalogSource(provider)) throw new Error('No catalog adapter');
+        return fetchCatalogEntries(provider, secret, platform, platform);
+      });
       const rows = inventoryCandidates(platform, entries);
       if (!db.prepare('SELECT 1 FROM api_keys WHERE id=? AND enabled=1 AND iv=? AND status != ?').get(key.id, key.iv, 'invalid')) {
         complete = false;
@@ -369,7 +374,7 @@ export function triggerBuiltinModelDiscovery(
   reason: 'key_added' | 'healthy',
 ): Promise<BuiltinDiscoveryResult> | null {
   if (builtinDiscoveryMode() !== 'auto') return null;
-  if (platform !== 'custom' && !isModelCatalogSource(getProvider(platform as Platform))) return null;
+  if (!specialistUrls.has(platform) && platform !== 'custom' && !isModelCatalogSource(getProvider(platform as Platform))) return null;
   const pending = inFlight.get(platform);
   if (pending) return pending;
   if (reason === 'healthy') {

@@ -173,7 +173,11 @@ export async function fetchCatalogEntries(
     let payload: unknown;
     try { payload = JSON.parse(bodyText); }
     catch { throw new ModelDiscoveryError(502, `${label}/models did not return a model list (response was not JSON).`); }
-    const pageEntries = findModelArray(payload);
+    // Free.ai returns a short OpenAI alias list alongside its full registry.
+    const envelope = asRecord(payload);
+    const pageEntries = platform === 'freeai' && Array.isArray(envelope?.models)
+      ? envelope.models.concat(Array.isArray(envelope.data) ? envelope.data : [])
+      : findModelArray(payload);
     if (!pageEntries || asRecord(payload)?.success === false) {
       throw new ModelDiscoveryError(502, `${label}/models did not return a model list in a format this gateway understands.`);
     }

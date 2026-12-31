@@ -5,6 +5,12 @@ const aliasRules: Record<string, { suffix: string; exact?: string }> = {
   unorouter: { suffix: ':free' },
   openrouter: { suffix: ':free', exact: 'openrouter/free' },
   tokenharbor: { suffix: ':free' },
+  mixlayer: { suffix: '-free' },
+  nagaai: { suffix: ':free' },
+  numes: { suffix: ':free' },
+  kilo: { suffix: ':free' },
+  routeway: { suffix: ':free' },
+  bazaarlink: { suffix: ':free', exact: 'auto:free' },
 };
 export const freeAliasProviders = Object.keys(aliasRules);
 
@@ -45,6 +51,8 @@ export function isFreePolicyModel(platform: string, model: {
   if (model.isFree === false || (model.priceNote !== undefined && model.isFree !== true)) return false;
   // AI Horde: volunteer-operated service with no monetary billing.
   if (platform === 'aihorde') return true;
+  // OVHcloud AI Endpoints: anonymous keyless mode has no card or billing.
+  if (platform === 'ovh') return true;
   // NVIDIA NIM (integrate.api.nvidia.com/v1): free developer prototyping API
   // with rate-limited free access and no credit-card billing.
   if (platform === 'nvidia') return true;

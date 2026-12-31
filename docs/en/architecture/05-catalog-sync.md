@@ -15,11 +15,21 @@ Custom endpoints are checked against the configured URL policy. A scan lists
 models without making inference requests.
 
 The inventory combines provider listings with local chat, embedding and media
-rows and the Puter adapter's pinned model IDs. A listing belongs to a specific
-provider and key, so two accounts or endpoints may show the same checkpoint.
-Each key has an endpoint ID. Custom keys sharing a normalized URL share this ID.
-The inventory omits credentials and URL query parameters. Providers without a listing adapter use local information only.
-Models hidden by an upstream API cannot be inferred from its response.
+rows and locally known IDs. Nine specialist providers use dedicated listing
+endpoints via `specialist-catalog.ts`: `puter`, `varosity`, `freeai`,
+`replicavox`, `sttai`, `pinecone`, `typecast`, `cartesia`, and `nyckel`.
+Providers without a model-listing API—search engines (`tavily`, `exa`,
+`firecrawl`, `linkup`, `parallel`, `keenable`, `outcrawl`, `tinyfish`,
+`serpapi`, `serpsearch`, `brave`), fixed-model decision/media/speech services
+(`halx`, `aisense`, `classifierdev`, `tanod`, `apiverve`, `speechflow`,
+`speechify`, `rime`, `freetts`, `toshiv`), curated routes (`hfspaces`,
+`apify`, `cloudinary`, `roboflow`), and opt-in `stackbilt` (explicit
+`media_models` rows only)—expose local known IDs instead of inventing
+upstream lists. A listing belongs to a specific provider and key, so two
+accounts or endpoints may show the same checkpoint. Each key has an endpoint
+ID. Custom keys sharing a normalized URL share this ID. The inventory omits
+credentials and URL query parameters. Models hidden by an upstream API cannot
+be inferred from its response.
 
 ## Pricing and registration
 

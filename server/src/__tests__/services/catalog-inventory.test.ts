@@ -1,3 +1,5 @@
+import { specialistUrls } from '../../services/specialist-catalog.js';
+import { SEARCH_PLATFORMS } from '../../lib/search-platforms.js';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { getDb, initDb } from '../../db/index.js';
 import { encrypt } from '../../lib/crypto.js';
@@ -26,7 +28,7 @@ const page = (platform: string, offset = 0) => inventoryPage(getDb(), { platform
 it('accounts for every registered adapter, including providers without listing support', () => {
   const directory = page('groq').providers;
   for (const p of getAllProviders()) expect(directory).toContainEqual(expect.objectContaining({
-    platform: p.platform, listing: isModelCatalogSource(p),
+    platform: p.platform, listing: specialistUrls.has(p.platform) || isModelCatalogSource(p),
   }));
   console.log('Registered providers', getAllProviders().length, 'list-capable', getAllProviders().filter(isModelCatalogSource).length);
 });
@@ -125,4 +127,35 @@ it('preserves explicitly registered routes when the upstream returns an empty li
   vi.stubGlobal('fetch',vi.fn(async () => Response.json({data:[]})));
   await runBuiltinModelDiscovery(getDb(),'groq');
   expect(getDb().prepare("SELECT enabled FROM models WHERE model_id='manual-route'").get()).toEqual({enabled:1});
+});
+
+it('scans all specialist resources without adding chat routes or sending keys to public lists', async () => {
+  const fixtures: Record<string, unknown> = {
+    puter: {models:[{id:'p'}]}, varosity:{data:[{id:'v',kind:'video'}]},
+    freeai:{total:2,data:[{id:'alias'}],models:[{id:'a'},{id:'b'}]},
+    replicavox:{data:[{id:'r'}]}, sttai:{models:[{slug:'stt'}]},
+    pinecone:{models:[{model:'rank',type:'rerank'}]},
+    typecast:[{models:['voice-model',{model:'voice-model'}]}],
+    cartesia:{data:[{id:'ink',capability:'stt'}]}, nyckel:[{id:'function-id'}],
+  };
+  for (const [platform,url] of specialistUrls) {
+    const id = key(platform,platform === 'nyckel' ? 'client:secret:abc' : 'private-key');
+    const fetch = vi.fn(async (input: string, init: RequestInit) => {
+      if (input.endsWith('/connect/token')) return Response.json({access_token:'access'});
+      expect(input.startsWith(url)).toBe(true);
+      expect(init.redirect).toBe('error');
+      if (!['typecast','cartesia','nyckel'].includes(platform)) expect(JSON.stringify(init.headers)).not.toContain('private-key');
+      return Response.json(fixtures[platform]);
+    });
+    vi.stubGlobal('fetch',fetch);
+    const result = await runBuiltinModelDiscovery(getDb(),platform);
+    expect(result,platform).toMatchObject({platforms:1,added:0,failures:[]});
+    const rows = inventoryPage(getDb(),{offset:0,keyId:id});
+    expect(rows.total,platform).toBe(platform === 'freeai' ? 3 : 1);
+    expect(rows.models.every(m => m.reason !== null)).toBe(true);
+  }
+});
+it('shows locally supported specialist IDs without credentials', () => {
+  for (const platform of ['hfspaces','apify','cloudinary','roboflow','rime','aisense','halx','tanod','classifierdev','speechflow','speechify','freetts','toshiv','apiverve',...SEARCH_PLATFORMS])
+    expect(page(platform).total,platform).toBeGreaterThan(0);
 });

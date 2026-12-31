@@ -67,3 +67,7 @@ export async function spacesVideo(model:string,key:string|null,p:VideoParams,sig
   if(video.length<24||video.toString('ascii',4,8)!=='ftyp')return fail('Invalid Space MP4');
   return {video,contentType:'video/mp4'};
 }
+
+export function spaceListings(): [string, string][] {
+  return Array.from(routes, ([id, r]) => [id, r.kind]);
+}

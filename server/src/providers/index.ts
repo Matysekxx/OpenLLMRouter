@@ -1,5 +1,7 @@
 import type { Platform } from '@openllmrouter/shared/types.js';
-import type { BaseProvider } from './base.js';
+import type { BaseProvider, ProviderDescriptor } from './base.js';
+import { isModelCatalogSource } from '../services/model-discovery.js';
+import { specialistUrls } from '../services/specialist-catalog.js';
 import { GoogleProvider } from './google.js';
 import { OpenAICompatProvider } from './openai-compat.js';
 import { CohereProvider } from './cohere.js';
@@ -425,6 +427,7 @@ register(new OpenAICompatProvider({
   name: 'Kilo Gateway',
   baseUrl: 'https://api.kilo.ai/api/gateway/v1',
   validateUrl: 'https://api.kilo.ai/api/gateway/models',
+  modelsUrl: 'https://api.kilo.ai/api/gateway/models',
   keyless: true,
 }));
 
@@ -796,4 +799,11 @@ export function getAllProviders(): BaseProvider[] {
 
 export function hasProvider(platform: Platform): boolean {
   return providers.has(platform);
+}
+
+export function getProviderDescriptor(provider: BaseProvider): ProviderDescriptor & { supportsModelListing: boolean } {
+  return {
+    ...provider.describe(),
+    supportsModelListing: isModelCatalogSource(provider) || specialistUrls.has(provider.platform),
+  };
 }

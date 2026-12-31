@@ -1025,3 +1025,7 @@ export function embeddingsRetryAfterSec(err: EmbeddingsError): number | undefine
   if (err.code === 'quota_exceeded') return secondsUntilNextMonth();
   return undefined;
 }
+
+export function clipListings(): [string, string][] {
+  return Array.from(ROBOFLOW_CLIP_DIMS.keys(), id => [id, 'embedding']);
+}

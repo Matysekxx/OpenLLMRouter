@@ -283,6 +283,18 @@ export interface KeyValidationFailure {
 
 export type KeyValidationResult = boolean | KeyValidationFailure;
 
+export interface ProviderDescriptor {
+  platform: Platform;
+  name: string;
+  apiBaseUrl: string | null;
+  keyless: boolean;
+  supportsChat: boolean;
+  supportsKeyValidation: boolean;
+  supportsKeyPolling: boolean;
+  hasQuotaProbe: boolean;
+  keyCheckUnavailableReason: KeyCheckUnavailableReason | null;
+}
+
 export abstract class BaseProvider {
   abstract readonly platform: Platform;
   abstract readonly name: string;
@@ -372,6 +384,20 @@ export abstract class BaseProvider {
    * error: the key routes normally and turns healthy on its first request. */
   get keyCheckUnavailableReason(): KeyCheckUnavailableReason | null {
     return this.supportsKeyValidation ? null : 'quota';
+  }
+
+  describe(): ProviderDescriptor {
+    return {
+      platform: this.platform,
+      name: this.name,
+      apiBaseUrl: this.apiBaseUrl,
+      keyless: this.keyless,
+      supportsChat: this.supportsChat !== false,
+      supportsKeyValidation: this.supportsKeyValidation,
+      supportsKeyPolling: this.supportsKeyPolling,
+      hasQuotaProbe: this.hasQuotaProbe,
+      keyCheckUnavailableReason: this.keyCheckUnavailableReason,
+    };
   }
 
   /** Whether the scheduled health pass may re-validate this provider's keys

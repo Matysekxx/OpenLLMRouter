@@ -260,6 +260,7 @@ export class OpenAICompatProvider extends BaseProvider {
   private readonly baseUrl: string;
   private readonly extraHeaders: Record<string, string>;
   private readonly validateUrl?: string;
+  private readonly customModelsUrl?: string;
   /** Per-provider HTTP timeout override. OpenAI-compatible gateways often buffer
    * non-streaming responses until generation completes, and reasoning models can
    * take >15s before first byte. Default 60000. */
@@ -281,6 +282,7 @@ export class OpenAICompatProvider extends BaseProvider {
     baseUrl: string;
     extraHeaders?: Record<string, string>;
     validateUrl?: string;
+    modelsUrl?: string;
     timeoutMs?: number;
     keyless?: boolean;
     forceSingleToolCall?: boolean;
@@ -292,6 +294,7 @@ export class OpenAICompatProvider extends BaseProvider {
     this.baseUrl = opts.baseUrl;
     this.extraHeaders = opts.extraHeaders ?? {};
     this.validateUrl = opts.validateUrl;
+    this.customModelsUrl = opts.modelsUrl;
     // PROVIDER_TIMEOUT_<PLATFORM> wins over the registration default (#547).
     this.timeoutMs = providerTimeoutMs(opts.platform, opts.timeoutMs ?? 60_000);
     this.keyless = opts.keyless ?? false;
@@ -847,7 +850,7 @@ export class OpenAICompatProvider extends BaseProvider {
 
   /** This provider's OpenAI-style model catalog URL. */
   get modelsUrl(): string {
-    return `${this.baseUrl}/models`;
+    return this.customModelsUrl ?? `${this.baseUrl}/models`;
   }
 
   /**

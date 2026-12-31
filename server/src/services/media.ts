@@ -2632,3 +2632,7 @@ export async function runSpeech(model: string | undefined, params: SpeechParams,
   }
   throw chainError('audio', lastError, hints);
 }
+
+export function cloudinaryListings(): [string, string][] {
+  return Array.from(cloudinaryCost.keys(), id => [id, 'image']);
+}

@@ -7,7 +7,7 @@ import { z } from 'zod';
 import multer from 'multer';
 import path from 'path';
 import { getDb } from '../db/index.js';
-import { resolveProvider, getAllProviders } from '../providers/index.js';
+import { resolveProvider, getAllProviders, getProviderDescriptor } from '../providers/index.js';
 import { OpenAICompatProvider, isAnonymousCredential } from '../providers/openai-compat.js';
 import { encrypt, decrypt, maskKey } from '../lib/crypto.js';
 import { parseKeysFromFile, stripJsoncComments, stripTrailingCommas } from '../lib/key-parser.js';
@@ -39,6 +39,7 @@ import type { Db } from '../db/types.js';
 import type { Platform } from '@openllmrouter/shared/types.js';
 import { parseModelScope } from '../lib/model-scope.js';
 import { KEY_PROXY_URL_ERROR, KEY_PROXY_URL_MAX, decryptProxyUrl, encryptProxyUrl, isValidKeyProxyUrl, maskProxyUrl, type EncryptedProxyColumns } from '../lib/key-proxy.js';
+import { withKeyProxy } from '../lib/proxy.js';
 import { availableKeylessProviders, dismissAvailableKeylessProviders, enableAvailableKeylessProviders } from '../services/keyless-defaults.js';
 
 export const keysRouter = Router();
@@ -362,13 +363,51 @@ keysRouter.get('/providers', (_req: Request, res: Response) => {
   const db = getDb();
   const countRows = db.prepare(`
     SELECT
-      platform,
+      k.platform,
       COUNT(*) AS total_keys,
-      SUM(CASE WHEN enabled = 1 THEN 1 ELSE 0 END) AS enabled_keys
-    FROM api_keys
-    GROUP BY platform
-  `).all() as Array<{ platform: string; total_keys: number; enabled_keys: number }>;
+      SUM(CASE WHEN k.enabled = 1 THEN 1 ELSE 0 END) AS enabled_keys,
+      SUM(CASE WHEN k.enabled = 1 AND k.status = 'healthy' THEN 1 ELSE 0 END) AS healthy_enabled_keys,
+      SUM(CASE WHEN k.enabled = 1 AND k.status IN ('invalid', 'error') THEN 1 ELSE 0 END) AS failed_enabled_keys,
+      SUM(CASE WHEN k.status IN ('invalid', 'error') THEN 1 ELSE 0 END) AS failed_keys,
+      MAX(k.last_checked_at) AS last_checked_at
+    FROM api_keys k
+    GROUP BY k.platform
+  `).all() as Array<{
+    platform: string;
+    total_keys: number;
+    enabled_keys: number;
+    healthy_enabled_keys: number;
+    failed_enabled_keys: number;
+    failed_keys: number;
+    last_checked_at: string | null;
+  }>;
   const countsByPlatform = new Map(countRows.map(r => [r.platform, r]));
+
+  const lastHealthErrors = db.prepare(`
+    SELECT platform, base_url, last_health_error
+    FROM api_keys
+    WHERE last_health_error IS NOT NULL AND last_health_error != ''
+    ORDER BY COALESCE(last_checked_at, '') DESC, id DESC
+  `).all() as Array<{ platform: string; base_url: string | null; last_health_error: string }>;
+  const healthErrorByPlatform = new Map<string, string>();
+  for (const row of lastHealthErrors) {
+    if (!healthErrorByPlatform.has(row.platform)) {
+      const sanitized = visibleHealthError(row.platform, row.base_url, row.last_health_error);
+      if (sanitized) healthErrorByPlatform.set(row.platform, sanitized);
+    }
+  }
+
+  const lastScanErrors = db.prepare(`
+    SELECT k.platform, s.error
+    FROM catalog_scans s
+    JOIN api_keys k ON k.id = s.key_id
+    WHERE s.error IS NOT NULL AND s.error != ''
+    ORDER BY COALESCE(s.attempted_ms, 0) DESC, k.id DESC
+  `).all() as Array<{ platform: string; error: string }>;
+  const scanErrorByPlatform = new Map<string, string>();
+  for (const row of lastScanErrors) {
+    if (!scanErrorByPlatform.has(row.platform)) scanErrorByPlatform.set(row.platform, row.error);
+  }
 
   const modelRows = db.prepare(`
     SELECT
@@ -384,22 +423,45 @@ keysRouter.get('/providers', (_req: Request, res: Response) => {
   const providers = getAllProviders()
     .filter(p => p.platform !== 'custom')
     .map(p => {
+      const desc = getProviderDescriptor(p);
       const counts = countsByPlatform.get(p.platform);
       const modelStats = modelsByPlatform.get(p.platform);
       const keyCount = counts?.total_keys ?? 0;
+      const enabledKeyCount = counts?.enabled_keys ?? 0;
+      const healthyEnabled = counts?.healthy_enabled_keys ?? 0;
+      const failedEnabled = counts?.failed_enabled_keys ?? 0;
+      const failedTotal = counts?.failed_keys ?? 0;
+      let status: 'unconfigured' | 'healthy' | 'degraded' | 'error' | 'unknown';
+      if (keyCount === 0) status = 'unconfigured';
+      else if (enabledKeyCount > 0 && healthyEnabled === enabledKeyCount && failedEnabled === 0) status = 'healthy';
+      else if (healthyEnabled > 0 && failedEnabled > 0) status = 'degraded';
+      else if (enabledKeyCount > 0 && failedEnabled === enabledKeyCount) status = 'error';
+      else if (enabledKeyCount === 0 && failedTotal > 0) status = 'error';
+      else status = 'unknown';
+
+      const lastError = keyCount === 0
+        ? null
+        : healthErrorByPlatform.get(p.platform) ?? scanErrorByPlatform.get(p.platform) ?? null;
+
       return {
-        platform: p.platform,
-        name: p.name,
+        platform: desc.platform,
+        name: desc.name,
+        apiBaseUrl: desc.apiBaseUrl,
+        supportsKeyValidation: desc.supportsKeyValidation,
+        supportsModelListing: desc.supportsModelListing,
         // 'search' keys serve /v1/search and the agents' web_search tools,
         // never chat (#1174); the dashboard groups them separately.
         kind: isSearchPlatform(p.platform) ? 'search' as const : 'chat' as const,
-        supportsChat: p.supportsChat !== false,
-        keyless: p.keyless,
+        supportsChat: desc.supportsChat,
+        keyless: desc.keyless,
         configured: keyCount > 0,
         keyCount,
-        enabledKeyCount: counts?.enabled_keys ?? 0,
+        enabledKeyCount,
         modelCount: modelStats?.model_count ?? 0,
         bestRank: modelStats?.best_rank ?? null,
+        status,
+        lastError,
+        lastCheckedAt: counts?.last_checked_at ?? null,
       };
     })
     .filter(p => p.configured || !UNLISTED_PLATFORMS.has(p.platform))
@@ -798,6 +860,80 @@ async function proxyUrlAllowed(proxyUrl: string, res: Response): Promise<boolean
   res.status(400).json({ error: { message: `proxyUrl is not allowed: ${verdict.reason}` } });
   return false;
 }
+
+const testKeySchema = z.object({
+  platform: z.string().min(1),
+  apiKey: z.string(),
+  baseUrl: z.string().optional(),
+  proxyUrl: z.string().optional(),
+});
+
+keysRouter.post('/test', async (req: Request, res: Response) => {
+  const parsed = testKeySchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: { message: parsed.error.issues.map(e => e.message).join(', ') } });
+    return;
+  }
+
+  const { platform, apiKey, baseUrl, proxyUrl } = parsed.data;
+  const trimmedBaseUrl = baseUrl?.trim() || undefined;
+  if (platform === 'custom') {
+    if (!trimmedBaseUrl) {
+      res.status(400).json({ error: { message: 'baseUrl is required for custom endpoints' } });
+      return;
+    }
+    if (await rejectUnsafeBaseUrl(trimmedBaseUrl, res)) return;
+  }
+
+  const trimmedProxyUrl = proxyUrl?.trim() || undefined;
+  if (trimmedProxyUrl) {
+    if (trimmedProxyUrl.length > KEY_PROXY_URL_MAX || !isValidKeyProxyUrl(trimmedProxyUrl)) {
+      res.status(400).json({ error: { message: KEY_PROXY_URL_ERROR } });
+      return;
+    }
+    if (!(await proxyUrlAllowed(trimmedProxyUrl, res))) return;
+  }
+
+  const provider = resolveProvider(platform as Platform, trimmedBaseUrl);
+  if (!provider) {
+    res.status(400).json({ error: { message: `Unknown provider: ${platform}` } });
+    return;
+  }
+
+  if (!provider.supportsKeyValidation) {
+    res.json({
+      valid: null,
+      status: 'unverifiable',
+      latencyMs: 0,
+      supportsKeyValidation: false,
+      reason: provider.keyCheckUnavailableReason,
+      error: null,
+    });
+    return;
+  }
+
+  const effectiveKey = provider.keyless && !apiKey.trim() ? 'no-key' : apiKey;
+  const startedAt = Date.now();
+  try {
+    const result = await withKeyProxy(trimmedProxyUrl, () => provider.validateKey(effectiveKey));
+    const latencyMs = Date.now() - startedAt;
+    if (result === true) {
+      res.json({ valid: true, status: 'healthy', latencyMs, supportsKeyValidation: true, error: null });
+      return;
+    }
+    const error = typeof result === 'object' ? result.error : 'Invalid API key';
+    res.json({ valid: false, status: 'invalid', latencyMs, supportsKeyValidation: true, error });
+  } catch (err) {
+    const latencyMs = Date.now() - startedAt;
+    res.json({
+      valid: null,
+      status: 'error',
+      latencyMs,
+      supportsKeyValidation: true,
+      error: (err as Error)?.message ?? 'Connection failed',
+    });
+  }
+});
 
 keysRouter.post('/', async (req: Request, res: Response) => {
   const parsed = addKeySchema.safeParse(req.body);

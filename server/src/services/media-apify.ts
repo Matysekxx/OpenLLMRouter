@@ -106,3 +106,7 @@ export async function apifyImage(model: string, key: string | null, p: ImagePara
   if (!image.subarray(0, 8).equals(PNG) && !(route.jpeg && image.length > 32 && image.readUIntBE(0,3) === 0xffd8ff)) return fail('Invalid Apify PNG or JPEG');
   return [{ b64_json: image.toString('base64') }];
 }
+
+export function actorListings(): [string, string][] {
+  return Array.from(routes, ([id, r]) => [id, r.kind]);
+}
