@@ -13,15 +13,20 @@ import (
 
 func TestBuiltinProviderRegistry(t *testing.T) {
 	builtins := Builtins()
-	if len(builtins) < 95 {
-		t.Fatalf("expected at least 95 built-in providers, got %d", len(builtins))
+	if len(builtins) < 55 {
+		t.Fatalf("expected at least 55 strictly-free built-in providers, got %d", len(builtins))
+	}
+	for _, paid := range []string{"openai", "deepseek", "xai", "together", "fireworks", "deepinfra", "perplexity", "scaleway", "hyperbolic", "ainative", "aion", "qianfan", "reka", "siliconflow", "opencode", "iteracompute"} {
+		if _, ok := LookupBuiltin(paid); ok {
+			t.Fatalf("paid/retired provider %q must not be in strictly-free registry", paid)
+		}
 	}
 	for _, id := range []string{
 		"openrouter", "kilo", "orcarouter", "unorouter", "xkiro",
 		"routeway", "bazaarlink", "mistral", "groq", "cerebras",
 		"nvidia", "google", "cohere", "zhipu", "huggingface",
 		"ollama", "ovh", "aihorde", "llm7", "pollinations",
-		"60db", "aclide", "deepseek", "together", "modelscopeintl",
+		"60db", "modelscopeintl",
 	} {
 		b, ok := LookupBuiltin(id)
 		if !ok {

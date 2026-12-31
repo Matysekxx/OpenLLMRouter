@@ -55,6 +55,7 @@ type Manager struct {
 
 // New validates configuration. It does not contact providers until Sync or Run.
 func New(cfg core.Config, client *http.Client) (*Manager, error) {
+	cfg = ExpandBuiltinProviders(cfg)
 	// Own the configuration snapshot, applying built-in defaults and copying slices.
 	cfg.Providers = append([]core.ProviderConfig(nil), cfg.Providers...)
 	for i := range cfg.Providers {
@@ -207,7 +208,137 @@ func isLoopback(s string) bool {
 	return ip != nil && ip.IsLoopback()
 }
 func hasAuth(p core.ProviderConfig) bool {
-	return p.APIKeyEnv == "" || strings.TrimSpace(os.Getenv(p.APIKeyEnv)) != ""
+	return p.APIKeyEnv == "" || p.Key() != ""
+}
+
+// UpdateProvider replaces or adds a provider configuration at runtime without
+// restarting the server. It takes effect immediately for syncs and routing.
+func (m *Manager) UpdateProvider(p core.ProviderConfig) error {
+	p = ApplyBuiltinDefaults(p)
+	p.Rules = append([]core.ModelRule(nil), p.Rules...)
+	if p.ID == "" || strings.ContainsAny(p.ID, "/: \t\r\n") || len(p.ID) > 128 {
+		return fmt.Errorf("invalid provider id")
+	}
+	if err := validateProvider(p); err != nil {
+		return fmt.Errorf("provider %s: %w", p.ID, err)
+	}
+	b, _ := json.Marshal(p)
+	s := sha256.Sum256(b)
+	fp := hex.EncodeToString(s[:])
+
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	found := false
+	for i := range m.cfg.Providers {
+		if m.cfg.Providers[i].ID == p.ID {
+			m.cfg.Providers[i] = p
+			found = true
+			break
+		}
+	}
+	if !found {
+		m.cfg.Providers = append(m.cfg.Providers, p)
+		m.snap.Providers = append(m.snap.Providers, core.ProviderStatus{ID: p.ID})
+	}
+	m.fingerprints[p.ID] = fp
+	if !p.EffectiveEnabled() {
+		filtered := m.snap.Offerings[:0]
+		for _, o := range m.snap.Offerings {
+			if o.ProviderID != p.ID {
+				filtered = append(filtered, o)
+			}
+		}
+		m.snap.Offerings = filtered
+		for i := range m.snap.Providers {
+			if m.snap.Providers[i].ID == p.ID {
+				m.snap.Providers[i].Error = "disabled"
+				m.snap.Providers[i].Count = 0
+				m.snap.Providers[i].VerifiedFree = 0
+				m.snap.Providers[i].LastSuccess = time.Time{}
+				break
+			}
+		}
+		delete(m.verifiedThisRun, p.ID)
+	}
+	sortSnapshot(&m.snap)
+	return nil
+}
+
+// SyncProvider refreshes a single provider's catalog immediately.
+func (m *Manager) SyncProvider(ctx context.Context, id string) error {
+	m.mu.RLock()
+	var target *core.ProviderConfig
+	for i := range m.cfg.Providers {
+		if m.cfg.Providers[i].ID == id {
+			cp := m.cfg.Providers[i]
+			target = &cp
+			break
+		}
+	}
+	m.mu.RUnlock()
+	if target == nil {
+		return fmt.Errorf("unknown provider %q", id)
+	}
+	now := time.Now().UTC()
+	if !target.EffectiveEnabled() {
+		return m.UpdateProvider(*target)
+	}
+	timeout := 45 * time.Second
+	if m.cfg.RequestTimeoutSeconds > 0 && m.cfg.RequestTimeoutSeconds < 120 {
+		timeout = time.Duration(m.cfg.RequestTimeoutSeconds) * time.Second
+	}
+	pc, cancel := context.WithTimeout(ctx, timeout)
+	offers, err := m.discover(pc, *target, now)
+	cancel()
+
+	m.mu.Lock()
+	var status core.ProviderStatus
+	statusIdx := -1
+	for i, s := range m.snap.Providers {
+		if s.ID == id {
+			status = s
+			statusIdx = i
+			break
+		}
+	}
+	status.ID = id
+	status.LastAttempt = now
+	if err != nil {
+		status.Error = err.Error()
+		if strings.HasPrefix(err.Error(), "authorization unavailable") {
+			delete(m.verifiedThisRun, id)
+		}
+	} else {
+		status.Error = ""
+		status.LastSuccess = now
+		status.Count = len(offers)
+		status.VerifiedFree = 0
+		for _, o := range offers {
+			if o.Tier == core.VerifiedFree && (o.FreeUntil.IsZero() || now.Before(o.FreeUntil)) {
+				status.VerifiedFree++
+			}
+		}
+		var nextOffers []core.Offering
+		for _, o := range m.snap.Offerings {
+			if o.ProviderID != id {
+				nextOffers = append(nextOffers, o)
+			}
+		}
+		nextOffers = append(nextOffers, offers...)
+		m.snap.Offerings = nextOffers
+		m.verifiedThisRun[id] = true
+		delete(m.blockedDuringSync, id)
+	}
+	if statusIdx >= 0 {
+		m.snap.Providers[statusIdx] = status
+	} else {
+		m.snap.Providers = append(m.snap.Providers, status)
+	}
+	sortSnapshot(&m.snap)
+	snapCopy := copySnapshot(m.snap)
+	m.mu.Unlock()
+	_ = m.persist(snapCopy)
+	return err
 }
 
 func (m *Manager) Snapshot() core.Snapshot {
@@ -276,6 +407,9 @@ func (m *Manager) Sync(ctx context.Context) error {
 		return ctx.Err()
 	}
 	prev := m.Snapshot()
+	m.mu.RLock()
+	providersCopy := append([]core.ProviderConfig(nil), m.cfg.Providers...)
+	m.mu.RUnlock()
 	result := core.Snapshot{Offerings: []core.Offering{}, Providers: []core.ProviderStatus{}}
 	statusMap := map[string]core.ProviderStatus{}
 	prevMap := map[string][]core.Offering{}
@@ -288,8 +422,8 @@ func (m *Manager) Sync(ctx context.Context) error {
 	work := make(chan core.ProviderConfig)
 	results := make(chan refreshResult, 4)
 	workers := 4
-	if len(m.cfg.Providers) < workers {
-		workers = len(m.cfg.Providers)
+	if len(providersCopy) < workers {
+		workers = len(providersCopy)
 	}
 	var wg sync.WaitGroup
 	for i := 0; i < workers; i++ {
@@ -314,7 +448,7 @@ func (m *Manager) Sync(ctx context.Context) error {
 		}()
 	}
 	go func() {
-		for _, p := range m.cfg.Providers {
+		for _, p := range providersCopy {
 			work <- p
 		}
 		close(work)

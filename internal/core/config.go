@@ -158,6 +158,9 @@ func (c Config) Validate() error {
 }
 func (c Config) Timeout() time.Duration { return time.Duration(c.RequestTimeoutSeconds) * time.Second }
 func (p ProviderConfig) Key() string {
+	if k := strings.TrimSpace(p.APIKey); k != "" {
+		return k
+	}
 	if p.APIKeyEnv != "" {
 		if v := strings.TrimSpace(os.Getenv(p.APIKeyEnv)); v != "" {
 			return v
@@ -165,11 +168,17 @@ func (p ProviderConfig) Key() string {
 	}
 	return p.DefaultAPIKey
 }
+func (p ProviderConfig) HasExplicitKey() bool {
+	if strings.TrimSpace(p.APIKey) != "" {
+		return true
+	}
+	return p.APIKeyEnv != "" && strings.TrimSpace(os.Getenv(p.APIKeyEnv)) != ""
+}
 func (p ProviderConfig) EffectiveEnabled() bool {
 	if p.Enabled {
 		return true
 	}
-	if p.AutoEnableWithKey && p.APIKeyEnv != "" && strings.TrimSpace(os.Getenv(p.APIKeyEnv)) != "" {
+	if p.AutoEnableWithKey && p.HasExplicitKey() {
 		return true
 	}
 	return false

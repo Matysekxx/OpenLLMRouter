@@ -16,6 +16,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -30,12 +31,14 @@ type Gateway struct {
 	catalog     *catalog.Manager
 	routing     *routing.Engine
 	client      *http.Client
+	provMu      sync.RWMutex
 	providers   map[string]core.ProviderConfig
 	token       [32]byte
 	sem         chan struct{}
 	syncSem     chan struct{}
 	handler     http.Handler
 	preferences *preferenceStore
+	runtime     *runtimeStore
 	affinity    *affinityStore
 }
 
@@ -47,15 +50,59 @@ func New(cfg core.Config, cat *catalog.Manager, router *routing.Engine, client *
 	if len(token) < 16 {
 		return nil, fmt.Errorf("%s must contain an access token of at least 16 characters", cfg.TokenEnv)
 	}
-	g := &Gateway{cfg: cfg, catalog: cat, routing: router, client: client, token: sha256.Sum256([]byte(token)), providers: map[string]core.ProviderConfig{}, sem: make(chan struct{}, cfg.MaxConcurrent), syncSem: make(chan struct{}, 1)}
+	expanded := catalog.ExpandBuiltinProviders(cfg)
+	g := &Gateway{cfg: expanded, catalog: cat, routing: router, client: client, token: sha256.Sum256([]byte(token)), providers: map[string]core.ProviderConfig{}, sem: make(chan struct{}, cfg.MaxConcurrent), syncSem: make(chan struct{}, 1)}
 	pref, e := openPreferences(cfg.DataDir)
 	if e != nil {
 		return nil, e
 	}
+	rt, e := openRuntimeStore(cfg.DataDir)
+	if e != nil {
+		return nil, e
+	}
 	g.preferences = pref
+	g.runtime = rt
 	g.affinity = newAffinity()
-	for _, p := range cfg.Providers {
-		g.providers[p.ID] = catalog.ApplyBuiltinDefaults(p)
+	for _, p := range expanded.Providers {
+		resolved := catalog.ApplyBuiltinDefaults(p)
+		if ov, ok := rt.getProvider(p.ID); ok {
+			if ov.BaseURL != "" {
+				resolved.BaseURL = ov.BaseURL
+			}
+			if ov.APIKey != "" {
+				resolved.APIKey = ov.APIKey
+			}
+			if ov.Enabled != nil {
+				resolved.Enabled = *ov.Enabled
+				if !*ov.Enabled {
+					resolved.AutoEnableWithKey = false
+				}
+			}
+			_ = cat.UpdateProvider(resolved)
+		}
+		g.providers[p.ID] = resolved
+	}
+	// Apply overrides for providers that weren't in expanded (e.g. cloudflare once base_url is saved in UI)
+	for _, b := range catalog.Builtins() {
+		if _, exists := g.providers[b.ID]; exists {
+			continue
+		}
+		if ov, ok := rt.getProvider(b.ID); ok && ov.BaseURL != "" {
+			resolved := catalog.ApplyBuiltinDefaults(core.ProviderConfig{
+				ID:                 b.ID,
+				BaseURL:            ov.BaseURL,
+				APIKey:             ov.APIKey,
+				Discovery:          "auto",
+				AutoEnableWithKey:  !b.Keyless,
+				TranslateResponses: true,
+			})
+			if ov.Enabled != nil {
+				resolved.Enabled = *ov.Enabled
+			}
+			if err := cat.UpdateProvider(resolved); err == nil {
+				g.providers[b.ID] = resolved
+			}
+		}
 	}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) { jsonWrite(w, 200, object{"status": "ok"}) })
@@ -68,6 +115,10 @@ func New(cfg core.Config, cat *catalog.Manager, router *routing.Engine, client *
 	mux.Handle("GET /admin/export", g.auth(http.HandlerFunc(g.export)))
 	mux.Handle("POST /admin/sync", g.auth(http.HandlerFunc(g.sync)))
 	mux.Handle("POST /admin/preference", g.auth(http.HandlerFunc(g.setPreference)))
+	mux.Handle("GET /admin/providers", g.auth(http.HandlerFunc(g.listProviders)))
+	mux.Handle("POST /admin/providers", g.auth(http.HandlerFunc(g.updateProvider)))
+	mux.Handle("GET /admin/routing", g.auth(http.HandlerFunc(g.getRoutingPolicy)))
+	mux.Handle("POST /admin/routing", g.auth(http.HandlerFunc(g.setRoutingPolicy)))
 	ui, e := web.New()
 	if e != nil {
 		return nil, e
@@ -118,6 +169,17 @@ func (g *Gateway) auth(h http.Handler) http.Handler {
 	})
 }
 func (g *Gateway) available() []core.Offering { return g.catalog.Available(time.Now()) }
+func (g *Gateway) getProviderCfg(id string) (core.ProviderConfig, bool) {
+	g.provMu.RLock()
+	defer g.provMu.RUnlock()
+	p, ok := g.providers[id]
+	return p, ok
+}
+func (g *Gateway) setProviderCfg(id string, p core.ProviderConfig) {
+	g.provMu.Lock()
+	g.providers[id] = p
+	g.provMu.Unlock()
+}
 func (g *Gateway) modelList() []any {
 	set := map[string]bool{}
 	for _, o := range g.available() {
@@ -128,7 +190,14 @@ func (g *Gateway) modelList() []any {
 		ids = append(ids, id)
 	}
 	sort.Strings(ids)
-	models := make([]any, 0, len(ids))
+	models := make([]any, 0, len(ids)+3)
+	if len(ids) > 0 && g.cfg.UseBuiltinFreeProviders {
+		models = append(models,
+			object{"id": "auto", "object": "model", "created": 0, "owned_by": "open-llm-router"},
+			object{"id": "auto:best", "object": "model", "created": 0, "owned_by": "open-llm-router"},
+			object{"id": "auto:fast", "object": "model", "created": 0, "owned_by": "open-llm-router"},
+		)
+	}
 	for _, id := range ids {
 		models = append(models, object{"id": id, "object": "model", "created": 0, "owned_by": "open-llm-router"})
 	}
@@ -145,7 +214,21 @@ func (g *Gateway) ready(w http.ResponseWriter, r *http.Request) {
 	jsonWrite(w, 200, object{"status": "ready"})
 }
 func (g *Gateway) state(w http.ResponseWriter, r *http.Request) {
-	jsonWrite(w, 200, object{"snapshot": g.catalog.Snapshot(), "stats": g.routing.Stats(), "history": g.routing.History(), "available_models": g.modelList(), "preferences": g.preferences.snapshot()})
+	snap := g.catalog.Snapshot()
+	ranks := map[string]object{}
+	for _, o := range snap.Offerings {
+		tier, score := catalog.ModelQualityRank(o.ModelID)
+		ranks[o.CanonicalID] = object{"tier": tier, "score": score}
+	}
+	jsonWrite(w, 200, object{
+		"snapshot":         snap,
+		"stats":            g.routing.Stats(),
+		"history":          g.routing.History(),
+		"available_models": g.modelList(),
+		"preferences":      g.preferences.snapshot(),
+		"routing_policy":   g.runtime.routing(),
+		"quality_ranks":    ranks,
+	})
 }
 func (g *Gateway) export(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Disposition", `attachment; filename="olr-statistics.json"`)
@@ -154,7 +237,10 @@ func (g *Gateway) export(w http.ResponseWriter, r *http.Request) {
 func (g *Gateway) configView(w http.ResponseWriter, r *http.Request) {
 	p := []any{}
 	for _, provider := range g.cfg.Providers {
-		resolved := g.providers[provider.ID]
+		resolved, ok := g.getProviderCfg(provider.ID)
+		if !ok {
+			resolved = provider
+		}
 		p = append(p, object{
 			"id":                     resolved.ID,
 			"enabled":                resolved.EffectiveEnabled(),
@@ -272,17 +358,26 @@ func (g *Gateway) generate(w http.ResponseWriter, r *http.Request, responses boo
 		return
 	}
 	available := g.available()
+	isAuto := p.model == "auto" || p.model == "auto:best" || p.model == "auto:fast"
+	policy := g.runtime.routing()
+	disabled := map[string]bool{}
+	for _, d := range policy.DisabledModels {
+		disabled[d] = true
+	}
 	matching := false
 	eligible := make([]core.Offering, 0, len(available))
 	for _, o := range available {
-		if o.CanonicalID != p.model {
+		if !isAuto && o.CanonicalID != p.model {
+			continue
+		}
+		if isAuto && disabled[o.CanonicalID] {
 			continue
 		}
 		matching = true
 		if pin.ProviderID != "" && (pin.ProviderID != o.ProviderID || pin.ModelID != o.ModelID) {
 			continue
 		}
-		cfg := g.providers[o.ProviderID]
+		cfg, _ := g.getProviderCfg(o.ProviderID)
 		if responses && !o.Capabilities.Responses && (!cfg.TranslateResponses || p.bridgeError != nil) {
 			continue
 		}
@@ -305,13 +400,20 @@ func (g *Gateway) generate(w http.ResponseWriter, r *http.Request, responses boo
 	if deadline, ok := ctx.Deadline(); ok {
 		_ = http.NewResponseController(w).SetWriteDeadline(deadline.Add(2 * time.Second))
 	}
-	candidates := g.routing.Candidates(eligible, p.model, p.req, time.Now())
+	var candidates []core.Offering
+	if isAuto {
+		candidates = g.orderAutoCandidates(eligible, p.model, policy, p.req, time.Now())
+	} else {
+		candidates = g.routing.Candidates(eligible, p.model, p.req, time.Now())
+	}
 	if len(candidates) == 0 {
 		apiError(w, 503, "no_eligible_endpoint", "No free endpoint currently meets the capabilities, context, health or quota requirements")
 		return
 	}
 	attempted := 0
-	candidates = g.preferences.order(p.model, candidates)
+	if !isAuto {
+		candidates = g.preferences.order(p.model, candidates)
+	}
 	for _, o := range candidates {
 		if ctx.Err() != nil || attempted >= maxAttempts {
 			break
@@ -329,17 +431,21 @@ func (g *Gateway) generate(w http.ResponseWriter, r *http.Request, responses boo
 		if !fresh {
 			continue
 		}
-		cfg, ok := g.providers[o.ProviderID]
+		cfg, ok := g.getProviderCfg(o.ProviderID)
 		if !ok || !cfg.Authorized() {
 			continue
 		}
 		if responses && !o.Capabilities.Responses && (!cfg.TranslateResponses || p.bridgeError != nil) {
 			continue
 		}
-		if len(g.routing.Candidates([]core.Offering{o}, p.model, p.req, time.Now())) == 0 {
+		if len(g.routing.Candidates([]core.Offering{o}, o.CanonicalID, p.req, time.Now())) == 0 {
 			continue
 		}
-		reason := g.preferenceReason(p.model, o)
+		reason := g.preferenceReason(o.CanonicalID, o)
+		if isAuto {
+			tier, score := catalog.ModelQualityRank(o.ModelID)
+			reason = fmt.Sprintf("auto (%s): %s rank %d -> %s", p.model, tier, score, o.Key())
+		}
 		if pin.ProviderID != "" {
 			reason = "native opaque reasoning pinned to original endpoint"
 		}

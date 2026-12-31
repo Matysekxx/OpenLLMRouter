@@ -8,10 +8,13 @@ import (
 )
 
 // BuiltinProvider defines default connection and free-tier discovery metadata
-// for a supported LLM/chat provider.
+// for a strictly-free / free-tier LLM/chat provider from FreeLLMAPI.
 type BuiltinProvider struct {
 	ID                  string            `json:"id"`
 	Name                string            `json:"name"`
+	Category            string            `json:"category"` // "major", "aggregator", "keyless", "community"
+	KeyURL              string            `json:"key_url,omitempty"`
+	FreeNote            string            `json:"free_note,omitempty"`
 	BaseURL             string            `json:"base_url"`
 	APIKeyEnv           string            `json:"api_key_env,omitempty"`
 	DefaultAPIKey       string            `json:"default_api_key,omitempty"`
@@ -26,12 +29,16 @@ type BuiltinProvider struct {
 	Evidence            string            `json:"evidence"`
 }
 
-// BuiltinProviders returns all built-in free/free-tier chat LLM providers.
+// builtinList contains strictly-free / recurring no-card free-tier / free-alias
+// / keyless chat LLM providers (no paid-only, card-required, or retired APIs).
 var builtinList = []BuiltinProvider{
-	// ── Pricing-aware & free-alias aggregators ───────────────────────────────
+	// ── Major Free-Tier APIs ─────────────────────────────────────────────────
 	{
 		ID:           "openrouter",
 		Name:         "OpenRouter",
+		Category:     "major",
+		KeyURL:       "https://openrouter.ai/keys",
+		FreeNote:     "Recurring :free models ($0, no card)",
 		BaseURL:      "https://openrouter.ai/api/v1",
 		APIKeyEnv:    "OPENROUTER_API_KEY",
 		Discovery:    "openrouter",
@@ -44,18 +51,135 @@ var builtinList = []BuiltinProvider{
 		Evidence: openRouterEvidence,
 	},
 	{
-		ID:           "kilo",
-		Name:         "Kilo AI Gateway",
-		BaseURL:      "https://ai-gateway.kilo.ai/api/v1",
-		Discovery:    "kilo",
-		Keyless:      true,
-		FreeSuffixes: []string{":free", "-free"},
-		FreeExact:    []string{"kilo-auto/free", "openrouter/free"},
-		Evidence:     kiloEvidence,
+		ID:        "mistral",
+		Name:      "Mistral AI",
+		Category:  "major",
+		KeyURL:    "https://console.mistral.ai/api-keys/",
+		FreeNote:  "Free Experiment tier (no card)",
+		BaseURL:   "https://api.mistral.ai/v1",
+		APIKeyEnv: "MISTRAL_API_KEY",
+		Discovery: "free_tier",
+		Evidence:  "https://console.mistral.ai (La Plateforme free experiment tier)",
 	},
+	{
+		ID:        "groq",
+		Name:      "Groq",
+		Category:  "major",
+		KeyURL:    "https://console.groq.com/keys",
+		FreeNote:  "Ultra-fast free developer tier (no card)",
+		BaseURL:   "https://api.groq.com/openai/v1",
+		APIKeyEnv: "GROQ_API_KEY",
+		Discovery: "free_tier",
+		Evidence:  "https://console.groq.com (developer free tier)",
+	},
+	{
+		ID:        "cerebras",
+		Name:      "Cerebras",
+		Category:  "major",
+		KeyURL:    "https://cloud.cerebras.ai",
+		FreeNote:  "High-speed free tier (no card)",
+		BaseURL:   "https://api.cerebras.ai/v1",
+		APIKeyEnv: "CEREBRAS_API_KEY",
+		Discovery: "free_tier",
+		Evidence:  "https://cloud.cerebras.ai (developer free tier)",
+	},
+	{
+		ID:        "google",
+		Name:      "Google AI Studio",
+		Category:  "major",
+		KeyURL:    "https://aistudio.google.com/apikey",
+		FreeNote:  "Gemini Flash / Flash-Lite / Gemma free tier",
+		BaseURL:   "https://generativelanguage.googleapis.com/v1beta/openai",
+		APIKeyEnv: "GOOGLE_API_KEY",
+		Discovery: "google",
+		Evidence:  "https://ai.google.dev (Gemini Flash / Flash-Lite / Gemma free tier)",
+	},
+	{
+		ID:                  "nvidia",
+		Name:                "NVIDIA NIM",
+		Category:            "major",
+		KeyURL:              "https://build.nvidia.com",
+		FreeNote:            "Free developer prototyping API (no card)",
+		BaseURL:             "https://integrate.api.nvidia.com/v1",
+		APIKeyEnv:           "NVIDIA_API_KEY",
+		Discovery:           "free_tier",
+		ForceSingleToolCall: true,
+		Evidence:            "https://build.nvidia.com (free developer prototyping API)",
+	},
+	{
+		ID:        "cohere",
+		Name:      "Cohere",
+		Category:  "major",
+		KeyURL:    "https://dashboard.cohere.com/api-keys",
+		FreeNote:  "Free trial/developer tier (no card)",
+		BaseURL:   "https://api.cohere.ai/compatibility/v1",
+		APIKeyEnv: "COHERE_API_KEY",
+		Discovery: "free_tier",
+		Evidence:  "https://cohere.com (trial/developer free tier)",
+	},
+	{
+		ID:        "cloudflare",
+		Name:      "Cloudflare Workers AI",
+		Category:  "major",
+		KeyURL:    "https://dash.cloudflare.com",
+		FreeNote:  "Daily free neurons (requires Account ID URL)",
+		BaseURL:   "", // user supplies account-specific URL
+		APIKeyEnv: "CLOUDFLARE_API_KEY",
+		Discovery: "free_tier",
+		Evidence:  "https://developers.cloudflare.com/workers-ai (daily free neurons)",
+	},
+	{
+		ID:        "zhipu",
+		Name:      "Zhipu (BigModel CN)",
+		Category:  "major",
+		KeyURL:    "https://open.bigmodel.cn/usercenter/apikeys",
+		FreeNote:  "Free GLM Flash models (CN console)",
+		BaseURL:   "https://open.bigmodel.cn/api/paas/v4",
+		APIKeyEnv: "ZHIPU_API_KEY",
+		Discovery: "free_tier",
+		Evidence:  "https://open.bigmodel.cn (GLM free flash tier)",
+	},
+	{
+		ID:        "zhipu_global",
+		Name:      "Z.ai (Zhipu Global)",
+		Category:  "major",
+		KeyURL:    "https://z.ai/manage-apikey/apikey-list",
+		FreeNote:  "Free GLM Flash models (global console)",
+		BaseURL:   "https://api.z.ai/api/paas/v4",
+		APIKeyEnv: "ZHIPU_GLOBAL_API_KEY",
+		Discovery: "free_tier",
+		Evidence:  "https://api.z.ai (GLM free flash tier)",
+	},
+	{
+		ID:        "huggingface",
+		Name:      "HuggingFace Router",
+		Category:  "major",
+		KeyURL:    "https://huggingface.co/settings/tokens",
+		FreeNote:  "Monthly free router credits (no card)",
+		BaseURL:   "https://router.huggingface.co/v1",
+		APIKeyEnv: "HUGGINGFACE_API_KEY",
+		Discovery: "free_tier",
+		Evidence:  "https://router.huggingface.co (monthly free router credits)",
+	},
+	{
+		ID:        "ollama",
+		Name:      "Ollama Cloud",
+		Category:  "major",
+		KeyURL:    "https://ollama.com/settings/keys",
+		FreeNote:  "Free cloud session quota (no card)",
+		BaseURL:   "https://ollama.com/v1",
+		APIKeyEnv: "OLLAMA_API_KEY",
+		Discovery: "free_tier",
+		Evidence:  "https://ollama.com (free cloud session quota)",
+	},
+
+	// ── Free-Alias Aggregators ───────────────────────────────────────────────
 	{
 		ID:           "orcarouter",
 		Name:         "OrcaRouter",
+		Category:     "aggregator",
+		KeyURL:       "https://www.orcarouter.ai",
+		FreeNote:     "Recurring -free models ($0, no card)",
 		BaseURL:      "https://api.orcarouter.ai/v1",
 		APIKeyEnv:    "ORCAROUTER_API_KEY",
 		Discovery:    "orcarouter",
@@ -66,6 +190,9 @@ var builtinList = []BuiltinProvider{
 	{
 		ID:           "unorouter",
 		Name:         "UnoRouter",
+		Category:     "aggregator",
+		KeyURL:       "https://unorouter.com",
+		FreeNote:     "Recurring :free models (no card)",
 		BaseURL:      "https://api.unorouter.com/v1",
 		APIKeyEnv:    "UNOROUTER_API_KEY",
 		Discovery:    "free_alias",
@@ -75,6 +202,9 @@ var builtinList = []BuiltinProvider{
 	{
 		ID:           "xkiro",
 		Name:         "xKiro",
+		Category:     "aggregator",
+		KeyURL:       "https://xkiro.com",
+		FreeNote:     "5M free tokens/day on :free models",
 		BaseURL:      "https://api.xkiro.com/v1",
 		APIKeyEnv:    "XKIRO_API_KEY",
 		Discovery:    "free_alias",
@@ -84,6 +214,9 @@ var builtinList = []BuiltinProvider{
 	{
 		ID:           "routeway",
 		Name:         "Routeway",
+		Category:     "aggregator",
+		KeyURL:       "https://routeway.ai",
+		FreeNote:     "Recurring :free models (rate-limited)",
 		BaseURL:      "https://api.routeway.ai/v1",
 		APIKeyEnv:    "ROUTEWAY_API_KEY",
 		Discovery:    "free_alias",
@@ -96,6 +229,9 @@ var builtinList = []BuiltinProvider{
 	{
 		ID:           "bazaarlink",
 		Name:         "BazaarLink",
+		Category:     "aggregator",
+		KeyURL:       "https://bazaarlink.ai",
+		FreeNote:     "Zero-cost :free & auto:free routes",
 		BaseURL:      "https://bazaarlink.ai/api/v1",
 		APIKeyEnv:    "BAZAARLINK_API_KEY",
 		Discovery:    "free_alias",
@@ -106,6 +242,9 @@ var builtinList = []BuiltinProvider{
 	{
 		ID:           "tokenharbor",
 		Name:         "Token Harbor",
+		Category:     "aggregator",
+		KeyURL:       "https://tokenharbor.ai",
+		FreeNote:     "Zero-charge :free model aliases",
 		BaseURL:      "https://tokenharbor.ai/v1",
 		APIKeyEnv:    "TOKENHARBOR_API_KEY",
 		Discovery:    "free_alias",
@@ -115,6 +254,9 @@ var builtinList = []BuiltinProvider{
 	{
 		ID:           "mixlayer",
 		Name:         "Mixlayer",
+		Category:     "aggregator",
+		KeyURL:       "https://console.mixlayer.com",
+		FreeNote:     "Free -free models only",
 		BaseURL:      "https://mixlayer.ai/v1",
 		APIKeyEnv:    "MIXLAYER_API_KEY",
 		Discovery:    "free_alias",
@@ -124,6 +266,9 @@ var builtinList = []BuiltinProvider{
 	{
 		ID:           "nagaai",
 		Name:         "NagaAI",
+		Category:     "aggregator",
+		KeyURL:       "https://naga.ac/dashboard/api-keys",
+		FreeNote:     "Free :free models (100 req/day)",
 		BaseURL:      "https://api.naga.ac/v1",
 		APIKeyEnv:    "NAGAAI_API_KEY",
 		Discovery:    "free_alias",
@@ -133,6 +278,9 @@ var builtinList = []BuiltinProvider{
 	{
 		ID:           "numes",
 		Name:         "Numes",
+		Category:     "aggregator",
+		KeyURL:       "https://numes.ai",
+		FreeNote:     "Free :free routes only",
 		BaseURL:      "https://api.numes.ai/api/v1",
 		APIKeyEnv:    "NUMES_API_KEY",
 		Discovery:    "free_alias",
@@ -142,6 +290,9 @@ var builtinList = []BuiltinProvider{
 	{
 		ID:           "blaze",
 		Name:         "Blaze",
+		Category:     "aggregator",
+		KeyURL:       "https://blazeapi.org",
+		FreeNote:     "Permanent free/ prefix models",
 		BaseURL:      "https://api.blazeapi.org/paid/v1",
 		APIKeyEnv:    "BLAZE_API_KEY",
 		Discovery:    "free_alias",
@@ -151,6 +302,9 @@ var builtinList = []BuiltinProvider{
 	{
 		ID:           "apinex",
 		Name:         "APINex",
+		Category:     "aggregator",
+		KeyURL:       "https://apinex.bond/keys",
+		FreeNote:     "Shared daily free/ prefix chat models",
 		BaseURL:      "https://api.apinex.bond/v1",
 		APIKeyEnv:    "APINEX_API_KEY",
 		Discovery:    "free_alias",
@@ -160,6 +314,9 @@ var builtinList = []BuiltinProvider{
 	{
 		ID:           "beatapi",
 		Name:         "BeatAPI",
+		Category:     "aggregator",
+		KeyURL:       "https://beatapi.io",
+		FreeNote:     "Temporary free -free models",
 		BaseURL:      "https://api.beatapi.io/v1",
 		APIKeyEnv:    "BEATAPI_API_KEY",
 		Discovery:    "free_alias",
@@ -167,99 +324,26 @@ var builtinList = []BuiltinProvider{
 		Evidence:     "https://beatapi.io (documented -free models)",
 	},
 
-	// ── Major free-tier & developer APIs ─────────────────────────────────────
+	// ── Keyless / Anonymous Free Providers ───────────────────────────────────
 	{
-		ID:        "mistral",
-		Name:      "Mistral AI",
-		BaseURL:   "https://api.mistral.ai/v1",
-		APIKeyEnv: "MISTRAL_API_KEY",
-		Discovery: "free_tier",
-		Evidence:  "https://console.mistral.ai (La Plateforme free experiment tier)",
-	},
-	{
-		ID:        "groq",
-		Name:      "Groq",
-		BaseURL:   "https://api.groq.com/openai/v1",
-		APIKeyEnv: "GROQ_API_KEY",
-		Discovery: "free_tier",
-		Evidence:  "https://console.groq.com (developer free tier)",
-	},
-	{
-		ID:        "cerebras",
-		Name:      "Cerebras",
-		BaseURL:   "https://api.cerebras.ai/v1",
-		APIKeyEnv: "CEREBRAS_API_KEY",
-		Discovery: "free_tier",
-		Evidence:  "https://cloud.cerebras.ai (developer free tier)",
-	},
-	{
-		ID:                  "nvidia",
-		Name:                "NVIDIA NIM",
-		BaseURL:             "https://integrate.api.nvidia.com/v1",
-		APIKeyEnv:           "NVIDIA_API_KEY",
-		Discovery:           "free_tier",
-		ForceSingleToolCall: true,
-		Evidence:            "https://build.nvidia.com (free developer prototyping API)",
-	},
-	{
-		ID:        "google",
-		Name:      "Google AI Studio",
-		BaseURL:   "https://generativelanguage.googleapis.com/v1beta/openai",
-		APIKeyEnv: "GOOGLE_API_KEY",
-		Discovery: "google",
-		Evidence:  "https://ai.google.dev (Gemini Flash / Flash-Lite / Gemma free tier)",
-	},
-	{
-		ID:        "cohere",
-		Name:      "Cohere",
-		BaseURL:   "https://api.cohere.ai/compatibility/v1",
-		APIKeyEnv: "COHERE_API_KEY",
-		Discovery: "free_tier",
-		Evidence:  "https://cohere.com (trial/developer free tier)",
-	},
-	{
-		ID:        "cloudflare",
-		Name:      "Cloudflare Workers AI",
-		BaseURL:   "", // user supplies account-specific URL
-		APIKeyEnv: "CLOUDFLARE_API_KEY",
-		Discovery: "free_tier",
-		Evidence:  "https://developers.cloudflare.com/workers-ai (daily free neurons)",
-	},
-	{
-		ID:        "zhipu",
-		Name:      "Zhipu (BigModel CN)",
-		BaseURL:   "https://open.bigmodel.cn/api/paas/v4",
-		APIKeyEnv: "ZHIPU_API_KEY",
-		Discovery: "free_tier",
-		Evidence:  "https://open.bigmodel.cn (GLM free flash tier)",
-	},
-	{
-		ID:        "zhipu_global",
-		Name:      "Z.ai (Zhipu Global)",
-		BaseURL:   "https://api.z.ai/api/paas/v4",
-		APIKeyEnv: "ZHIPU_GLOBAL_API_KEY",
-		Discovery: "free_tier",
-		Evidence:  "https://api.z.ai (GLM free flash tier)",
-	},
-	{
-		ID:        "huggingface",
-		Name:      "HuggingFace Router",
-		BaseURL:   "https://router.huggingface.co/v1",
-		APIKeyEnv: "HUGGINGFACE_API_KEY",
-		Discovery: "free_tier",
-		Evidence:  "https://router.huggingface.co (monthly free router credits)",
-	},
-	{
-		ID:        "ollama",
-		Name:      "Ollama Cloud",
-		BaseURL:   "https://ollama.com/v1",
-		APIKeyEnv: "OLLAMA_API_KEY",
-		Discovery: "free_tier",
-		Evidence:  "https://ollama.com (free cloud session quota)",
+		ID:           "kilo",
+		Name:         "Kilo AI Gateway",
+		Category:     "keyless",
+		KeyURL:       "https://app.kilo.ai",
+		FreeNote:     "No key needed · free prompts may train",
+		BaseURL:      "https://ai-gateway.kilo.ai/api/v1",
+		Discovery:    "kilo",
+		Keyless:      true,
+		FreeSuffixes: []string{":free", "-free"},
+		FreeExact:    []string{"kilo-auto/free", "openrouter/free"},
+		Evidence:     kiloEvidence,
 	},
 	{
 		ID:        "ovh",
 		Name:      "OVH AI Endpoints",
+		Category:  "keyless",
+		KeyURL:    "https://endpoints.ai.cloud.ovh.net",
+		FreeNote:  "No key needed · 2 req/min per IP",
 		BaseURL:   "https://oai.endpoints.kepler.ai.cloud.ovh.net/v1",
 		Discovery: "free_tier",
 		Keyless:   true,
@@ -268,6 +352,9 @@ var builtinList = []BuiltinProvider{
 	{
 		ID:            "aihorde",
 		Name:          "AI Horde",
+		Category:      "keyless",
+		KeyURL:        "https://aihorde.net/register",
+		FreeNote:      "Volunteer network · no key needed (slow)",
 		BaseURL:       "https://oai.aihorde.net/v1",
 		DefaultAPIKey: "0000000000",
 		Discovery:     "free_tier",
@@ -277,94 +364,66 @@ var builtinList = []BuiltinProvider{
 	{
 		ID:        "llm7",
 		Name:      "LLM7",
+		Category:  "keyless",
+		KeyURL:    "https://llm7.io",
+		FreeNote:  "100 req/hr free (anon or free token)",
 		BaseURL:   "https://api.llm7.io/v1",
-		APIKeyEnv: "LLM7_API_KEY",
 		Discovery: "free_tier",
+		Keyless:   true,
 		Evidence:  "https://llm7.io (100 req/hr free tier)",
 	},
-	{
-		ID:        "pollinations",
-		Name:      "Pollinations",
-		BaseURL:   "https://gen.pollinations.ai/v1",
-		APIKeyEnv: "POLLINATIONS_API_KEY",
-		Discovery: "free_tier",
-		Evidence:  "https://pollinations.ai (recurring shared free capacity)",
-	},
 
-	// ── Additional OpenAI-compatible free/freemium gateways ──────────────────
-	{ID: "agnes", Name: "Agnes AI", BaseURL: "https://apihub.agnes-ai.com/v1", APIKeyEnv: "AGNES_API_KEY", Discovery: "free_tier", Evidence: "https://platform.agnes-ai.com"},
-	{ID: "navy", Name: "NavyAI", BaseURL: "https://api.navy/v1", APIKeyEnv: "NAVY_API_KEY", Discovery: "free_tier", ExtraHeaders: map[string]string{"User-Agent": "OpenLLMRouter/1.0"}, Evidence: "https://api.navy (150K tokens/day free)"},
-	{ID: "nara", Name: "NaraRouter", BaseURL: "https://router.bynara.id/v1", APIKeyEnv: "NARA_API_KEY", Discovery: "free_tier", Evidence: "https://router.bynara.id"},
-	{ID: "sealion", Name: "SEA-LION", BaseURL: "https://api.sea-lion.ai/v1", APIKeyEnv: "SEALION_API_KEY", Discovery: "free_tier", Evidence: "https://sea-lion.ai"},
-	{ID: "radeon", Name: "AMD Radeon Cloud", BaseURL: "https://developer.amd.com.cn/radeon/api/v1", APIKeyEnv: "RADEON_API_KEY", Discovery: "free_tier", ForceSingleToolCall: true, Evidence: "https://developer.amd.com.cn/radeon"},
-	{ID: "modelscope", Name: "ModelScope CN", BaseURL: "https://api-inference.modelscope.cn/v1", APIKeyEnv: "MODELSCOPE_API_KEY", Discovery: "free_tier", Evidence: "https://modelscope.cn (daily free quota)"},
-	{ID: "modelscope_intl", Name: "ModelScope International", BaseURL: "https://api-inference.modelscope.ai/v1", APIKeyEnv: "MODELSCOPE_INTL_API_KEY", Discovery: "free_tier", Evidence: "https://modelscope.ai (daily free Magicubes)"},
-	{ID: "volcengine", Name: "Volcengine Ark", BaseURL: "https://ark.cn-beijing.volces.com/api/v3", APIKeyEnv: "VOLCENGINE_API_KEY", Discovery: "free_tier", Evidence: "https://www.volcengine.com/product/ark"},
-	{ID: "longcat", Name: "LongCat", BaseURL: "https://api.longcat.chat/openai/v1", APIKeyEnv: "LONGCAT_API_KEY", Discovery: "free_tier", Evidence: "https://longcat.chat (daily free quota)"},
-	{ID: "xfyun", Name: "iFlytek Spark", BaseURL: "https://spark-api-open.xf-yun.com/v1", APIKeyEnv: "XFYUN_API_KEY", Discovery: "free_tier", Evidence: "https://xinghuo.xfyun.cn (Spark Lite free)"},
-	{ID: "cheapllm", Name: "cheapllm.shop", BaseURL: "https://cheapllm.shop/v1", APIKeyEnv: "CHEAPLLM_API_KEY", Discovery: "free_tier", Evidence: "https://cheapllm.shop/docs"},
-	{ID: "tokenreply", Name: "TokenReply", BaseURL: "https://api.tokenreply.com/v1", APIKeyEnv: "TOKENREPLY_API_KEY", Discovery: "free_tier", Evidence: "https://tokenreply.com"},
-	{ID: "powertokens", Name: "PowerTokens", BaseURL: "https://api.powertokens.ai/v1", APIKeyEnv: "POWERTOKENS_API_KEY", Discovery: "free_tier", Evidence: "https://powertokens.ai"},
-	{ID: "anyapi", Name: "AnyAPI", BaseURL: "https://api.anyapi.ai/v1", APIKeyEnv: "ANYAPI_API_KEY", Discovery: "free_tier", Evidence: "https://anyapi.ai/pricing (100K tokens/day free)"},
-	{ID: "bai", Name: "B.AI", BaseURL: "https://api.b.ai/v1", APIKeyEnv: "BAI_API_KEY", Discovery: "free_tier", Evidence: "https://api.b.ai"},
-	{ID: "freeinference", Name: "FreeInference", BaseURL: "https://freeinference.org/v1", APIKeyEnv: "FREEINFERENCE_API_KEY", Discovery: "free_tier", Evidence: "https://freeinference.org"},
-	{ID: "freemodel", Name: "FreeModel", BaseURL: "https://freemodel.in/v1", APIKeyEnv: "FREEMODEL_API_KEY", Discovery: "free_tier", Evidence: "https://freemodel.in"},
-	{ID: "electronhub", Name: "ElectronHub", BaseURL: "https://api.electronhub.ai/v1", APIKeyEnv: "ELECTRONHUB_API_KEY", Discovery: "free_tier", Evidence: "https://electronhub.ai"},
-	{ID: "experiential", Name: "Experiential Labs", BaseURL: "https://api.experientiallabs.ai/v1", APIKeyEnv: "EXPERIENTIAL_API_KEY", Discovery: "free_tier", Evidence: "https://experientiallabs.ai"},
-	{ID: "router9", Name: "Router9", BaseURL: "https://api.router9.com/v1", APIKeyEnv: "ROUTER9_API_KEY", Discovery: "free_tier", Evidence: "https://router9.com"},
-	{ID: "septor", Name: "Septor Labs", BaseURL: "https://api.septorlabs.com/v1", APIKeyEnv: "SEPTOR_API_KEY", Discovery: "free_tier", Evidence: "https://septorlabs.com"},
-	{ID: "clod", Name: "CLOD", BaseURL: "https://api.clod.io/v1", APIKeyEnv: "CLOD_API_KEY", Discovery: "free_tier", Evidence: "https://clod.io"},
-	{ID: "gonkabroker", Name: "GonkaBroker", BaseURL: "https://proxy.gonkabroker.com/v1", APIKeyEnv: "GONKABROKER_API_KEY", Discovery: "free_tier", Evidence: "https://gonkabroker.com"},
-	{ID: "lucidity", Name: "Lucidity", BaseURL: "https://composite.lucidity.sh/v1", APIKeyEnv: "LUCIDITY_API_KEY", Discovery: "free_tier", Evidence: "https://lucidity.sh"},
-	{ID: "airforce", Name: "Airforce API", BaseURL: "https://api.airforce/v1", APIKeyEnv: "AIRFORCE_API_KEY", Discovery: "free_tier", Evidence: "https://api.airforce"},
-	{ID: "dreamprompting", Name: "DreamPrompting", BaseURL: "https://dreamprompting.com/api/v1", APIKeyEnv: "DREAMPROMPTING_API_KEY", Discovery: "free_tier", Evidence: "https://dreamprompting.com"},
-	{ID: "waterfall", Name: "Waterfall", BaseURL: "https://api.getwaterfall.org/v1", APIKeyEnv: "WATERFALL_API_KEY", Discovery: "free_tier", Evidence: "https://getwaterfall.org"},
-	{ID: "meganova", Name: "MegaNova", BaseURL: "https://api.meganova.ai/v1", APIKeyEnv: "MEGANOVA_API_KEY", Discovery: "free_tier", Evidence: "https://api.meganova.ai"},
-	{ID: "voidai", Name: "VoidAI", BaseURL: "https://api.voidai.app/v1", APIKeyEnv: "VOIDAI_API_KEY", Discovery: "free_tier", Evidence: "https://api.voidai.app"},
-	{ID: "munito", Name: "Munito AI", BaseURL: "https://api.munito.ai/inference/v1", APIKeyEnv: "MUNITO_API_KEY", Discovery: "free_tier", Evidence: "https://api.munito.ai"},
-	{ID: "kado", Name: "Kado", BaseURL: "https://api.kado.so/v1", APIKeyEnv: "KADO_API_KEY", Discovery: "free_tier", Evidence: "https://api.kado.so"},
-	{ID: "silvr", Name: "Silvr AI", BaseURL: "https://api.silvrai.net/v1", APIKeyEnv: "SILVR_API_KEY", Discovery: "free_tier", Evidence: "https://silvrai.net/free"},
-	{ID: "simplellm", Name: "SimpleLLM", BaseURL: "https://api.simplellm.eu/v1", APIKeyEnv: "SIMPLELLM_API_KEY", Discovery: "free_tier", Evidence: "https://simplellm.eu"},
-	{ID: "llmtr", Name: "LLMTR", BaseURL: "https://llmtr.com/v1", APIKeyEnv: "LLMTR_API_KEY", Discovery: "free_tier", Evidence: "https://llmtr.com"},
-	{ID: "gizmo", Name: "Gizmo", BaseURL: "https://api.gizmoplatforms.com/api/v1", APIKeyEnv: "GIZMO_API_KEY", Discovery: "free_tier", Evidence: "https://gizmoplatforms.com"},
-	{ID: "inferbase", Name: "Inferbase", BaseURL: "https://api.inferbase.ai/v1", APIKeyEnv: "INFERBASE_API_KEY", Discovery: "free_tier", Evidence: "https://inferbase.ai"},
-	{ID: "kenari", Name: "Kenari", BaseURL: "https://kenari.id/v1", APIKeyEnv: "KENARI_API_KEY", Discovery: "free_tier", Evidence: "https://kenari.id"},
-	{ID: "kiosapi", Name: "KiosAPI", BaseURL: "https://api.kiosapi.id/v1", APIKeyEnv: "KIOSAPI_API_KEY", Discovery: "free_tier", Evidence: "https://kiosapi.id"},
-	{ID: "typhoon", Name: "Typhoon", BaseURL: "https://api.opentyphoon.ai/v1", APIKeyEnv: "TYPHOON_API_KEY", Discovery: "free_tier", Evidence: "https://opentyphoon.ai"},
-	{ID: "plugsky", Name: "Plugsky", BaseURL: "https://plugsky.com/v1", APIKeyEnv: "PLUGSKY_API_KEY", Discovery: "free_tier", Evidence: "https://plugsky.com"},
-	{ID: "speka", Name: "Speka", BaseURL: "https://speka.me/v1", APIKeyEnv: "SPEKA_API_KEY", Discovery: "free_tier", Evidence: "https://speka.me"},
-	{ID: "nabh", Name: "Nabh Cloud", BaseURL: "https://api.nabh.cloud/v1", APIKeyEnv: "NABH_API_KEY", Discovery: "free_tier", Evidence: "https://nabh.cloud"},
-	{ID: "zro", Name: "Zro", BaseURL: "https://zro.moonmath.ai/v1", APIKeyEnv: "ZRO_API_KEY", Discovery: "free_tier", Evidence: "https://zro.moonmath.ai"},
-	{ID: "novai", Name: "NovAI", BaseURL: "https://aiapi-pro.com/v1", APIKeyEnv: "NOVAI_API_KEY", Discovery: "free_tier", Evidence: "https://aiapi-pro.com"},
-	{ID: "llmkiwi", Name: "LLM.kiwi", BaseURL: "https://api.llm.kiwi/v1", APIKeyEnv: "LLMKIWI_API_KEY", Discovery: "free_tier", Evidence: "https://llm.kiwi"},
-	{ID: "meldport", Name: "Meldport", BaseURL: "https://api.meldport.com/v1", APIKeyEnv: "MELDPORT_API_KEY", Discovery: "free_tier", Evidence: "https://meldport.com"},
-	{ID: "blockrun", Name: "BlockRun", BaseURL: "https://api.blockrun.ai/v1", APIKeyEnv: "BLOCKRUN_API_KEY", Discovery: "free_tier", Evidence: "https://blockrun.ai"},
-	{ID: "nutrient", Name: "Nutrient AI", BaseURL: "https://api.nutrient.io/ai/v1", APIKeyEnv: "NUTRIENT_API_KEY", Discovery: "free_tier", Evidence: "https://nutrient.io"},
-	{ID: "opencode", Name: "OpenCode Zen", BaseURL: "https://opencode.ai/zen/v1", APIKeyEnv: "OPENCODE_API_KEY", Discovery: "free_tier", Evidence: "https://opencode.ai/zen"},
-	{ID: "requesty", Name: "Requesty", BaseURL: "https://router.requesty.ai/v1", APIKeyEnv: "REQUESTY_API_KEY", Discovery: "free_tier", Evidence: "https://requesty.ai"},
-	{ID: "dahl", Name: "Dahl Inference", BaseURL: "https://inference.dahl.global/v1", APIKeyEnv: "DAHL_API_KEY", Discovery: "free_tier", Evidence: "https://inference.dahl.global"},
-	{ID: "siliconflow", Name: "SiliconFlow", BaseURL: "https://api.siliconflow.com/v1", APIKeyEnv: "SILICONFLOW_API_KEY", Discovery: "free_tier", Evidence: "https://siliconflow.com"},
-	{ID: "reka", Name: "Reka", BaseURL: "https://api.reka.ai/v1", APIKeyEnv: "REKA_API_KEY", Discovery: "free_tier", Evidence: "https://api.reka.ai"},
-	{ID: "60db", Name: "60db", BaseURL: "https://api.60db.ai/v1", APIKeyEnv: "SIXTYDB_API_KEY", Discovery: "free_tier", Evidence: "https://api.60db.ai"},
-	{ID: "aclide", Name: "Aclide", BaseURL: "https://aclide.com/v1", APIKeyEnv: "ACLIDE_API_KEY", Discovery: "free_tier", Evidence: "https://aclide.com"},
-	{ID: "freeai", Name: "FreeAI", BaseURL: "https://api.free.ai", APIKeyEnv: "FREEAI_API_KEY", Discovery: "free_tier", Evidence: "https://free.ai"},
-	{ID: "iteracompute", Name: "IteraCompute", BaseURL: "https://api.iteracompute.com/v1", APIKeyEnv: "ITERACOMPUTE_API_KEY", Discovery: "free_tier", Evidence: "https://iteracompute.com"},
-	{ID: "ainative", Name: "AINative Studio", BaseURL: "https://api.ainative.studio/api/v1", APIKeyEnv: "AINATIVE_API_KEY", Discovery: "free_tier", Evidence: "https://ainative.studio"},
-	{ID: "aion", Name: "Aion Labs", BaseURL: "https://api.aionlabs.ai/v1", APIKeyEnv: "AION_API_KEY", Discovery: "free_tier", Evidence: "https://aionlabs.ai"},
-	{ID: "qianfan", Name: "Baidu Qianfan", BaseURL: "https://qianfan.baidubce.com/v2", APIKeyEnv: "QIANFAN_API_KEY", Discovery: "free_tier", Evidence: "https://cloud.baidu.com"},
-	{ID: "modelscopeintl", Name: "ModelScope International", BaseURL: "https://api-inference.modelscope.ai/v1", APIKeyEnv: "MODELSCOPE_INTL_API_KEY", Discovery: "free_tier", Evidence: "https://modelscope.ai"},
-	{ID: "jamai", Name: "JamAI", BaseURL: "https://api.jamaibase.com/api/v1", APIKeyEnv: "JAMAI_API_KEY", Discovery: "free_tier", Evidence: "https://jamaibase.com"},
-	{ID: "moondream", Name: "Moondream", BaseURL: "https://api.moondream.ai/v1", APIKeyEnv: "MOONDREAM_API_KEY", Discovery: "free_tier", Evidence: "https://moondream.ai"},
-	{ID: "sail", Name: "Sail Research", BaseURL: "https://api.sailresearch.com/v1", APIKeyEnv: "SAIL_API_KEY", Discovery: "free_tier", Evidence: "https://sailresearch.com"},
-	{ID: "openai", Name: "OpenAI", BaseURL: "https://api.openai.com/v1", APIKeyEnv: "OPENAI_API_KEY", Discovery: "free_tier", Evidence: "https://platform.openai.com"},
-	{ID: "deepseek", Name: "DeepSeek", BaseURL: "https://api.deepseek.com/v1", APIKeyEnv: "DEEPSEEK_API_KEY", Discovery: "free_tier", Evidence: "https://platform.deepseek.com"},
-	{ID: "xai", Name: "xAI (Grok)", BaseURL: "https://api.x.ai/v1", APIKeyEnv: "XAI_API_KEY", Discovery: "free_tier", Evidence: "https://x.ai"},
-	{ID: "together", Name: "Together AI", BaseURL: "https://api.together.xyz/v1", APIKeyEnv: "TOGETHER_API_KEY", Discovery: "free_tier", Evidence: "https://together.ai"},
-	{ID: "fireworks", Name: "Fireworks AI", BaseURL: "https://api.fireworks.ai/inference/v1", APIKeyEnv: "FIREWORKS_API_KEY", Discovery: "free_tier", Evidence: "https://fireworks.ai"},
-	{ID: "deepinfra", Name: "DeepInfra", BaseURL: "https://api.deepinfra.com/v1/openai", APIKeyEnv: "DEEPINFRA_API_KEY", Discovery: "free_tier", Evidence: "https://deepinfra.com"},
-	{ID: "perplexity", Name: "Perplexity", BaseURL: "https://api.perplexity.ai", APIKeyEnv: "PERPLEXITY_API_KEY", Discovery: "free_tier", Evidence: "https://perplexity.ai"},
-	{ID: "scaleway", Name: "Scaleway Generative APIs", BaseURL: "https://api.scaleway.ai/v1", APIKeyEnv: "SCALEWAY_API_KEY", Discovery: "free_tier", Evidence: "https://scaleway.com"},
-	{ID: "hyperbolic", Name: "Hyperbolic", BaseURL: "https://api.hyperbolic.xyz/v1", APIKeyEnv: "HYPERBOLIC_API_KEY", Discovery: "free_tier", Evidence: "https://hyperbolic.xyz"},
+	// ── Community & Recurring Free Gateways ──────────────────────────────────
+	{ID: "pollinations", Name: "Pollinations", Category: "community", KeyURL: "https://enter.pollinations.ai", FreeNote: "Recurring free pollen capacity", BaseURL: "https://gen.pollinations.ai/v1", APIKeyEnv: "POLLINATIONS_API_KEY", Discovery: "free_tier", Evidence: "https://pollinations.ai (recurring shared free capacity)"},
+	{ID: "agnes", Name: "Agnes AI", Category: "community", KeyURL: "https://platform.agnes-ai.com", FreeNote: "Free key, no card", BaseURL: "https://apihub.agnes-ai.com/v1", APIKeyEnv: "AGNES_API_KEY", Discovery: "free_tier", Evidence: "https://platform.agnes-ai.com"},
+	{ID: "navy", Name: "NavyAI", Category: "community", KeyURL: "https://api.navy", FreeNote: "150K tokens/day free, 20 RPM", BaseURL: "https://api.navy/v1", APIKeyEnv: "NAVY_API_KEY", Discovery: "free_tier", ExtraHeaders: map[string]string{"User-Agent": "OpenLLMRouter/1.0"}, Evidence: "https://api.navy (150K tokens/day free)"},
+	{ID: "nara", Name: "NaraRouter", Category: "community", KeyURL: "https://router.bynara.id", FreeNote: "Free key (Telegram verify)", BaseURL: "https://router.bynara.id/v1", APIKeyEnv: "NARA_API_KEY", Discovery: "free_tier", Evidence: "https://router.bynara.id"},
+	{ID: "sealion", Name: "SEA-LION", Category: "community", KeyURL: "https://sea-lion.ai", FreeNote: "Free key (Google login, no card)", BaseURL: "https://api.sea-lion.ai/v1", APIKeyEnv: "SEALION_API_KEY", Discovery: "free_tier", Evidence: "https://sea-lion.ai"},
+	{ID: "radeon", Name: "AMD Radeon Cloud", Category: "community", KeyURL: "https://developer.amd.com.cn/radeon", FreeNote: "Free shared experimental roster", BaseURL: "https://developer.amd.com.cn/radeon/api/v1", APIKeyEnv: "RADEON_API_KEY", Discovery: "free_tier", ForceSingleToolCall: true, Evidence: "https://developer.amd.com.cn/radeon"},
+	{ID: "modelscope", Name: "ModelScope CN", Category: "community", KeyURL: "https://modelscope.cn/my/myaccesstoken", FreeNote: "Daily free quota (Aliyun CN)", BaseURL: "https://api-inference.modelscope.cn/v1", APIKeyEnv: "MODELSCOPE_API_KEY", Discovery: "free_tier", Evidence: "https://modelscope.cn (daily free quota)"},
+	{ID: "modelscopeintl", Name: "ModelScope International", Category: "community", KeyURL: "https://modelscope.ai/my/myaccesstoken", FreeNote: "Daily free Magicubes (Alibaba ID)", BaseURL: "https://api-inference.modelscope.ai/v1", APIKeyEnv: "MODELSCOPE_INTL_API_KEY", Discovery: "free_tier", Evidence: "https://modelscope.ai (daily free Magicubes)"},
+	{ID: "volcengine", Name: "Volcengine Ark", Category: "community", KeyURL: "https://console.volcengine.com/ark", FreeNote: "2M tokens/day/model (CN verify)", BaseURL: "https://ark.cn-beijing.volces.com/api/v3", APIKeyEnv: "VOLCENGINE_API_KEY", Discovery: "free_tier", Evidence: "https://www.volcengine.com/product/ark"},
+	{ID: "longcat", Name: "LongCat", Category: "community", KeyURL: "https://longcat.chat/platform", FreeNote: "Daily free quota (email signup)", BaseURL: "https://api.longcat.chat/openai/v1", APIKeyEnv: "LONGCAT_API_KEY", Discovery: "free_tier", Evidence: "https://longcat.chat (daily free quota)"},
+	{ID: "xfyun", Name: "iFlytek Spark", Category: "community", KeyURL: "https://console.xfyun.cn", FreeNote: "Free Spark Lite (CN verify)", BaseURL: "https://spark-api-open.xf-yun.com/v1", APIKeyEnv: "XFYUN_API_KEY", Discovery: "free_tier", Evidence: "https://xinghuo.xfyun.cn (Spark Lite free)"},
+	{ID: "cheapllm", Name: "cheapllm.shop", Category: "community", KeyURL: "https://cheapllm.shop/signup", FreeNote: "Free key (no card required)", BaseURL: "https://cheapllm.shop/v1", APIKeyEnv: "CHEAPLLM_API_KEY", Discovery: "free_tier", Evidence: "https://cheapllm.shop/docs"},
+	{ID: "tokenreply", Name: "TokenReply", Category: "community", KeyURL: "https://www.tokenreply.com/console/token", FreeNote: "Free models in relay", BaseURL: "https://api.tokenreply.com/v1", APIKeyEnv: "TOKENREPLY_API_KEY", Discovery: "free_tier", Evidence: "https://tokenreply.com"},
+	{ID: "powertokens", Name: "PowerTokens", Category: "community", KeyURL: "https://www.powertokens.ai", FreeNote: "Free glm-4.7-flash ($0)", BaseURL: "https://api.powertokens.ai/v1", APIKeyEnv: "POWERTOKENS_API_KEY", Discovery: "free_tier", Evidence: "https://powertokens.ai"},
+	{ID: "anyapi", Name: "AnyAPI", Category: "community", KeyURL: "https://anyapi.ai", FreeNote: "100K tokens/day free, no card", BaseURL: "https://api.anyapi.ai/v1", APIKeyEnv: "ANYAPI_API_KEY", Discovery: "free_tier", Evidence: "https://anyapi.ai/pricing (100K tokens/day free)"},
+	{ID: "bai", Name: "B.AI", Category: "community", KeyURL: "https://api.b.ai", FreeNote: "Promotional 0-credit models", BaseURL: "https://api.b.ai/v1", APIKeyEnv: "BAI_API_KEY", Discovery: "free_tier", Evidence: "https://api.b.ai"},
+	{ID: "freeinference", Name: "FreeInference", Category: "community", KeyURL: "https://freeinference.org", FreeNote: "Free inference API", BaseURL: "https://freeinference.org/v1", APIKeyEnv: "FREEINFERENCE_API_KEY", Discovery: "free_tier", Evidence: "https://freeinference.org"},
+	{ID: "freemodel", Name: "FreeModel", Category: "community", KeyURL: "https://freemodel.in", FreeNote: "Free coding/chat models", BaseURL: "https://freemodel.in/v1", APIKeyEnv: "FREEMODEL_API_KEY", Discovery: "free_tier", Evidence: "https://freemodel.in"},
+	{ID: "electronhub", Name: "ElectronHub", Category: "community", KeyURL: "https://electronhub.ai", FreeNote: "Shared free grant wallet", BaseURL: "https://api.electronhub.ai/v1", APIKeyEnv: "ELECTRONHUB_API_KEY", Discovery: "free_tier", Evidence: "https://electronhub.ai"},
+	{ID: "router9", Name: "Router9", Category: "community", KeyURL: "https://router9.com", FreeNote: "Shared monthly free credits", BaseURL: "https://api.router9.com/v1", APIKeyEnv: "ROUTER9_API_KEY", Discovery: "free_tier", Evidence: "https://router9.com"},
+	{ID: "septor", Name: "Septor Labs", Category: "community", KeyURL: "https://septorlabs.com", FreeNote: "Daily zero-price models", BaseURL: "https://api.septorlabs.com/v1", APIKeyEnv: "SEPTOR_API_KEY", Discovery: "free_tier", Evidence: "https://septorlabs.com"},
+	{ID: "clod", Name: "CLOD", Category: "community", KeyURL: "https://clod.io", FreeNote: "Free tier models", BaseURL: "https://api.clod.io/v1", APIKeyEnv: "CLOD_API_KEY", Discovery: "free_tier", Evidence: "https://clod.io"},
+	{ID: "gonkabroker", Name: "GonkaBroker", Category: "community", KeyURL: "https://gonkabroker.com", FreeNote: "1M shared tokens/month free", BaseURL: "https://proxy.gonkabroker.com/v1", APIKeyEnv: "GONKABROKER_API_KEY", Discovery: "free_tier", Evidence: "https://gonkabroker.com"},
+	{ID: "lucidity", Name: "Lucidity", Category: "community", KeyURL: "https://lucidity.sh", FreeNote: "Free OpenAI-compatible gateway", BaseURL: "https://composite.lucidity.sh/v1", APIKeyEnv: "LUCIDITY_API_KEY", Discovery: "free_tier", Evidence: "https://lucidity.sh"},
+	{ID: "airforce", Name: "Airforce API", Category: "community", KeyURL: "https://api.airforce", FreeNote: "Free gateway tier", BaseURL: "https://api.airforce/v1", APIKeyEnv: "AIRFORCE_API_KEY", Discovery: "free_tier", Evidence: "https://api.airforce"},
+	{ID: "dreamprompting", Name: "DreamPrompting", Category: "community", KeyURL: "https://dreamprompting.com", FreeNote: "Free gateway tier", BaseURL: "https://dreamprompting.com/api/v1", APIKeyEnv: "DREAMPROMPTING_API_KEY", Discovery: "free_tier", Evidence: "https://dreamprompting.com"},
+	{ID: "meganova", Name: "MegaNova", Category: "community", KeyURL: "https://meganova.ai", FreeNote: "Daily free credits", BaseURL: "https://api.meganova.ai/v1", APIKeyEnv: "MEGANOVA_API_KEY", Discovery: "free_tier", Evidence: "https://api.meganova.ai"},
+	{ID: "voidai", Name: "VoidAI", Category: "community", KeyURL: "https://voidai.app/dashboard/settings", FreeNote: "Daily free credits (Discord verify)", BaseURL: "https://api.voidai.app/v1", APIKeyEnv: "VOIDAI_API_KEY", Discovery: "free_tier", Evidence: "https://api.voidai.app"},
+	{ID: "munito", Name: "Munito AI", Category: "community", KeyURL: "https://munito.ai", FreeNote: "Daily free inference", BaseURL: "https://api.munito.ai/inference/v1", APIKeyEnv: "MUNITO_API_KEY", Discovery: "free_tier", Evidence: "https://api.munito.ai"},
+	{ID: "kado", Name: "Kado", Category: "community", KeyURL: "https://kado.so", FreeNote: "Daily free gateway", BaseURL: "https://api.kado.so/v1", APIKeyEnv: "KADO_API_KEY", Discovery: "free_tier", Evidence: "https://api.kado.so"},
+	{ID: "silvr", Name: "Silvr AI", Category: "community", KeyURL: "https://dashboard.silvrai.net", FreeNote: "$3.50 shared daily free allowance", BaseURL: "https://api.silvrai.net/v1", APIKeyEnv: "SILVR_API_KEY", Discovery: "free_tier", Evidence: "https://silvrai.net/free"},
+	{ID: "simplellm", Name: "SimpleLLM", Category: "community", KeyURL: "https://app.simplellm.eu", FreeNote: "Hourly & daily free quota", BaseURL: "https://api.simplellm.eu/v1", APIKeyEnv: "SIMPLELLM_API_KEY", Discovery: "free_tier", Evidence: "https://simplellm.eu"},
+	{ID: "llmtr", Name: "LLMTR", Category: "community", KeyURL: "https://llmtr.com", FreeNote: "Daily free-model quotas", BaseURL: "https://llmtr.com/v1", APIKeyEnv: "LLMTR_API_KEY", Discovery: "free_tier", Evidence: "https://llmtr.com"},
+	{ID: "gizmo", Name: "Gizmo", Category: "community", KeyURL: "https://gizmoplatforms.com/developers", FreeNote: "Monthly free-model requests", BaseURL: "https://api.gizmoplatforms.com/api/v1", APIKeyEnv: "GIZMO_API_KEY", Discovery: "free_tier", Evidence: "https://gizmoplatforms.com"},
+	{ID: "inferbase", Name: "Inferbase", Category: "community", KeyURL: "https://inferbase.ai", FreeNote: "Monthly & daily free allowance", BaseURL: "https://api.inferbase.ai/v1", APIKeyEnv: "INFERBASE_API_KEY", Discovery: "free_tier", Evidence: "https://inferbase.ai"},
+	{ID: "kenari", Name: "Kenari", Category: "community", KeyURL: "https://kenari.id", FreeNote: "Shared daily free chat", BaseURL: "https://kenari.id/v1", APIKeyEnv: "KENARI_API_KEY", Discovery: "free_tier", Evidence: "https://kenari.id"},
+	{ID: "kiosapi", Name: "KiosAPI", Category: "community", KeyURL: "https://kiosapi.id/dashboard/keys", FreeNote: "Shared daily free chat", BaseURL: "https://api.kiosapi.id/v1", APIKeyEnv: "KIOSAPI_API_KEY", Discovery: "free_tier", Evidence: "https://kiosapi.id"},
+	{ID: "typhoon", Name: "Typhoon", Category: "community", KeyURL: "https://playground.opentyphoon.ai", FreeNote: "Free research API", BaseURL: "https://api.opentyphoon.ai/v1", APIKeyEnv: "TYPHOON_API_KEY", Discovery: "free_tier", Evidence: "https://opentyphoon.ai"},
+	{ID: "plugsky", Name: "Plugsky", Category: "community", KeyURL: "https://plugsky.com/dashboard", FreeNote: "Free chat aliases", BaseURL: "https://plugsky.com/v1", APIKeyEnv: "PLUGSKY_API_KEY", Discovery: "free_tier", Evidence: "https://plugsky.com"},
+	{ID: "nabh", Name: "Nabh Cloud", Category: "community", KeyURL: "https://app.nabh.cloud", FreeNote: "50 shared monthly credits", BaseURL: "https://api.nabh.cloud/v1", APIKeyEnv: "NABH_API_KEY", Discovery: "free_tier", Evidence: "https://nabh.cloud"},
+	{ID: "zro", Name: "Zro / MoonMath", Category: "community", KeyURL: "https://zro.moonmath.ai/api-keys", FreeNote: "Shared daily free usage", BaseURL: "https://zro.moonmath.ai/v1", APIKeyEnv: "ZRO_API_KEY", Discovery: "free_tier", Evidence: "https://zro.moonmath.ai"},
+	{ID: "novai", Name: "NovAI", Category: "community", KeyURL: "https://aiapi-pro.com", FreeNote: "Daily free chat quota", BaseURL: "https://aiapi-pro.com/v1", APIKeyEnv: "NOVAI_API_KEY", Discovery: "free_tier", Evidence: "https://aiapi-pro.com"},
+	{ID: "llmkiwi", Name: "LLM.kiwi", Category: "community", KeyURL: "https://llm.kiwi/dashboard", FreeNote: "Free auto router, 20 RPM, no card", BaseURL: "https://api.llm.kiwi/v1", APIKeyEnv: "LLMKIWI_API_KEY", Discovery: "free_tier", Evidence: "https://llm.kiwi"},
+	{ID: "meldport", Name: "Meldport", Category: "community", KeyURL: "https://console.meldport.com", FreeNote: "Monthly free tokens", BaseURL: "https://api.meldport.com/v1", APIKeyEnv: "MELDPORT_API_KEY", Discovery: "free_tier", Evidence: "https://meldport.com"},
+	{ID: "blockrun", Name: "BlockRun", Category: "community", KeyURL: "https://user.blockrun.ai/dashboard/keys", FreeNote: "Zero-priced models", BaseURL: "https://api.blockrun.ai/v1", APIKeyEnv: "BLOCKRUN_API_KEY", Discovery: "free_tier", Evidence: "https://blockrun.ai"},
+	{ID: "nutrient", Name: "Nutrient AI", Category: "community", KeyURL: "https://dashboard.nutrient.io", FreeNote: "Free plan (overages off)", BaseURL: "https://api.nutrient.io/ai/v1", APIKeyEnv: "NUTRIENT_API_KEY", Discovery: "free_tier", Evidence: "https://nutrient.io"},
+	{ID: "requesty", Name: "Requesty", Category: "community", KeyURL: "https://www.requesty.ai", FreeNote: "Free key, no card", BaseURL: "https://router.requesty.ai/v1", APIKeyEnv: "REQUESTY_API_KEY", Discovery: "free_tier", Evidence: "https://requesty.ai"},
+	{ID: "60db", Name: "60db", Category: "community", KeyURL: "https://60db.ai", FreeNote: "Shared monthly free chat credits", BaseURL: "https://api.60db.ai/v1", APIKeyEnv: "SIXTYDB_API_KEY", Discovery: "free_tier", Evidence: "https://api.60db.ai"},
+	{ID: "freeai", Name: "FreeAI", Category: "community", KeyURL: "https://free.ai", FreeNote: "Free chat API", BaseURL: "https://api.free.ai", APIKeyEnv: "FREEAI_API_KEY", Discovery: "free_tier", Evidence: "https://free.ai"},
+	{ID: "jamai", Name: "JamAI Base", Category: "community", KeyURL: "https://cloud.jamaibase.com", FreeNote: "Monthly free ELLM allowance", BaseURL: "https://api.jamaibase.com/api/v1", APIKeyEnv: "JAMAI_API_KEY", Discovery: "free_tier", Evidence: "https://jamaibase.com"},
 }
 
 var builtinIndex = func() map[string]BuiltinProvider {
@@ -375,7 +434,7 @@ var builtinIndex = func() map[string]BuiltinProvider {
 	return m
 }()
 
-// Builtins returns a copy of all built-in provider definitions.
+// Builtins returns a copy of all strictly-free built-in provider definitions.
 func Builtins() []BuiltinProvider {
 	out := make([]BuiltinProvider, len(builtinList))
 	for i, p := range builtinList {
@@ -416,6 +475,9 @@ func ApplyBuiltinDefaults(p core.ProviderConfig) core.ProviderConfig {
 	if !ok {
 		return p
 	}
+	if p.Discovery == "auto" {
+		p.TranslateResponses = true
+	}
 	if p.BaseURL == "" {
 		p.BaseURL = b.BaseURL
 	}
@@ -451,4 +513,49 @@ func ApplyBuiltinDefaults(p core.ProviderConfig) core.ProviderConfig {
 		p.FreeExact = slices.Clone(b.FreeExact)
 	}
 	return p
+}
+
+// ExpandBuiltinProviders merges all built-in strictly-free providers when
+// cfg.UseBuiltinFreeProviders is true. Explicit entries in cfg.Providers win.
+func ExpandBuiltinProviders(cfg core.Config) core.Config {
+	if !cfg.UseBuiltinFreeProviders {
+		return cfg
+	}
+	overrides := make(map[string]core.ProviderConfig, len(cfg.Providers))
+	var extras []core.ProviderConfig
+	for _, p := range cfg.Providers {
+		if _, ok := builtinIndex[p.ID]; ok {
+			overrides[p.ID] = p
+		} else {
+			extras = append(extras, p)
+		}
+	}
+	out := make([]core.ProviderConfig, 0, len(builtinList)+len(extras))
+	for _, b := range builtinList {
+		if ov, ok := overrides[b.ID]; ok {
+			if ov.BaseURL == "" && b.BaseURL == "" {
+				continue
+			}
+			out = append(out, ApplyBuiltinDefaults(ov))
+			continue
+		}
+		// Cloudflare needs an account-specific URL before it can be activated.
+		if b.BaseURL == "" {
+			continue
+		}
+		p := core.ProviderConfig{
+			ID:                 b.ID,
+			Discovery:          "auto",
+			AutoEnableWithKey:  !b.Keyless,
+			Enabled:            false,
+			TranslateResponses: true,
+		}
+		if b.ID == "orcarouter" {
+			p.UnknownContextLimit = 4096
+		}
+		out = append(out, ApplyBuiltinDefaults(p))
+	}
+	out = append(out, extras...)
+	cfg.Providers = out
+	return cfg
 }

@@ -36,6 +36,7 @@ type ProviderConfig struct {
 	ID                  string            `json:"id"`
 	BaseURL             string            `json:"base_url"`
 	APIKeyEnv           string            `json:"api_key_env,omitempty"`
+	APIKey              string            `json:"-"` // runtime key from UI store; never serialized into config.json
 	DefaultAPIKey       string            `json:"default_api_key,omitempty"`
 	Enabled             bool              `json:"enabled"`
 	AutoEnableWithKey   bool              `json:"auto_enable_with_key,omitempty"`
@@ -58,16 +59,17 @@ type ProviderConfig struct {
 }
 
 type Config struct {
-	Listen                string           `json:"listen"`
-	TokenEnv              string           `json:"token_env"`
-	DataDir               string           `json:"data_dir"`
-	SyncIntervalSeconds   int              `json:"sync_interval_seconds"`
-	MaxCatalogAgeSeconds  int              `json:"max_catalog_age_seconds"`
-	RequestTimeoutSeconds int              `json:"request_timeout_seconds"`
-	MaxBodyBytes          int64            `json:"max_body_bytes"`
-	MaxConcurrent         int              `json:"max_concurrent"`
-	MaxAttempts           int              `json:"max_attempts"`
-	Providers             []ProviderConfig `json:"providers"`
+	Listen                  string           `json:"listen"`
+	TokenEnv                string           `json:"token_env"`
+	DataDir                 string           `json:"data_dir"`
+	SyncIntervalSeconds     int              `json:"sync_interval_seconds"`
+	MaxCatalogAgeSeconds    int              `json:"max_catalog_age_seconds"`
+	RequestTimeoutSeconds   int              `json:"request_timeout_seconds"`
+	MaxBodyBytes            int64            `json:"max_body_bytes"`
+	MaxConcurrent           int              `json:"max_concurrent"`
+	MaxAttempts             int              `json:"max_attempts"`
+	UseBuiltinFreeProviders bool             `json:"use_builtin_free_providers,omitempty"`
+	Providers               []ProviderConfig `json:"providers"`
 }
 
 type Offering struct {

@@ -7,37 +7,7 @@
   "request_timeout_seconds": 180,
   "max_body_bytes": 8388608,
   "max_concurrent": 8,
-  "max_attempts": 5,
-  "providers": [
-    { "id": "openrouter", "discovery": "auto", "auto_enable_with_key": true },
-    { "id": "orcarouter", "discovery": "auto", "auto_enable_with_key": true, "unknown_context_limit": 4096 },
-    { "id": "unorouter", "discovery": "auto", "auto_enable_with_key": true },
-    { "id": "xkiro", "discovery": "auto", "auto_enable_with_key": true },
-    { "id": "routeway", "discovery": "auto", "auto_enable_with_key": true },
-    { "id": "bazaarlink", "discovery": "auto", "auto_enable_with_key": true },
-    { "id": "tokenharbor", "discovery": "auto", "auto_enable_with_key": true },
-    { "id": "mixlayer", "discovery": "auto", "auto_enable_with_key": true },
-    { "id": "nagaai", "discovery": "auto", "auto_enable_with_key": true },
-    { "id": "numes", "discovery": "auto", "auto_enable_with_key": true },
-    { "id": "blaze", "discovery": "auto", "auto_enable_with_key": true },
-    { "id": "apinex", "discovery": "auto", "auto_enable_with_key": true },
-    { "id": "beatapi", "discovery": "auto", "auto_enable_with_key": true },
-
-    { "id": "mistral", "discovery": "auto", "auto_enable_with_key": true },
-    { "id": "groq", "discovery": "auto", "auto_enable_with_key": true },
-    { "id": "cerebras", "discovery": "auto", "auto_enable_with_key": true },
-    { "id": "nvidia", "discovery": "auto", "auto_enable_with_key": true },
-    { "id": "google", "discovery": "auto", "auto_enable_with_key": true },
-    { "id": "cohere", "discovery": "auto", "auto_enable_with_key": true },
-    { "id": "zhipu", "discovery": "auto", "auto_enable_with_key": true },
-    { "id": "zhipu_global", "discovery": "auto", "auto_enable_with_key": true },
-    { "id": "huggingface", "discovery": "auto", "auto_enable_with_key": true },
-    { "id": "ollama", "discovery": "auto", "auto_enable_with_key": true },
-    { "id": "llm7", "discovery": "auto", "auto_enable_with_key": true },
-    { "id": "pollinations", "discovery": "auto", "auto_enable_with_key": true },
-
-    { "id": "kilo", "discovery": "auto", "enabled": false },
-    { "id": "ovh", "discovery": "auto", "enabled": false },
-    { "id": "aihorde", "discovery": "auto", "enabled": false }
-  ]
+  "max_attempts": 6,
+  "use_builtin_free_providers": true,
+  "providers": []
 }
