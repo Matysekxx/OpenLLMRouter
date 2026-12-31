@@ -11,7 +11,7 @@
   };
   const badge = (text, kind = "") => el("span", text, "tag " + kind);
   const arr = (v) => (Array.isArray(v) ? v : []);
-  const fmtCount = (v) => (Number.isFinite(v) ? v.toLocaleString("en-US") : "—");
+  const fmtCount = (v) => (Number.isFinite(v) ? v.toLocaleString("en-US") : "0");
   const fmtTime = (v) => {
     if (!v || typeof v !== "string" || v.startsWith("0001-")) return "—";
     const d = new Date(v);
@@ -21,24 +21,30 @@
   const fmtNano = (v) => fmtMs(v / 1e6);
   const fmtPct = (v) => (Number.isFinite(v) && v >= 0 && v <= 1 ? (100 * v).toFixed(1) + "%" : "—");
 
+  let navController = null;
   const navState = () => ({
-    page: "providers",
-    get providers() { return this.page === "providers"; },
+    page: "models",
     get models() { return this.page === "models"; },
+    get modes() { return this.page === "modes"; },
+    get providers() { return this.page === "providers"; },
     get connect() { return this.page === "connect"; },
     get activity() { return this.page === "activity"; },
-    get providersClass() { return this.providers ? "active" : ""; },
     get modelsClass() { return this.models ? "active" : ""; },
+    get modesClass() { return this.modes ? "active" : ""; },
+    get providersClass() { return this.providers ? "active" : ""; },
     get connectClass() { return this.connect ? "active" : ""; },
     get activityClass() { return this.activity ? "active" : ""; },
-    get providersCurrent() { return this.providers ? "page" : "false"; },
     get modelsCurrent() { return this.models ? "page" : "false"; },
+    get modesCurrent() { return this.modes ? "page" : "false"; },
+    get providersCurrent() { return this.providers ? "page" : "false"; },
     get connectCurrent() { return this.connect ? "page" : "false"; },
     get activityCurrent() { return this.activity ? "page" : "false"; },
-    goProviders() { this.page = "providers"; },
     goModels() { this.page = "models"; },
+    goModes() { this.page = "modes"; },
+    goProviders() { this.page = "providers"; },
     goConnect() { this.page = "connect"; },
     goActivity() { this.page = "activity"; },
+    init() { navController = this; },
   });
   document.addEventListener("alpine:init", () => window.Alpine.data("navigation", navState));
 
@@ -46,11 +52,15 @@
   let generation = 0;
   let state = null;
   let providersList = [];
+  let autoModesList = [];
   let activeCategory = "all";
   let modelPage = 0;
+  let expandedModels = new Set();
+  let editorProviders = new Set();
+  let editorModels = [];
   let playController = null;
   let refreshTimer;
-  const PAGE_SIZE = 40;
+  const PAGE_SIZE = 35;
   const requests = new Set();
 
   function tell(msg, bad = false) {
@@ -64,6 +74,7 @@
     $("auth").hidden = on;
     $("workspace").hidden = !on;
     $("disconnect").hidden = !on;
+    $("summary-pill").hidden = !on;
     const chip = $("connection");
     chip.replaceChildren(el("i"), document.createTextNode(on ? "Connected" : "Locked"));
     chip.firstChild.setAttribute("aria-hidden", "true");
@@ -90,6 +101,7 @@
     }
   }
 
+  const groupedModels = () => arr(state?.grouped_models);
   const routingPolicy = () => {
     const p = state?.routing_policy || {};
     return {
@@ -99,15 +111,11 @@
     };
   };
 
-  function qualityOf(offering) {
-    const r = state?.quality_ranks?.[offering.canonical_id];
-    if (r && r.tier) return r;
-    return { tier: "fast", score: 50 };
-  }
-
-  function availableModelIDs() {
-    const list = arr(state?.available_models).map((m) => (typeof m === "string" ? m : m?.id)).filter(Boolean);
-    return [...new Set(list)];
+  function jumpToPlayground(modelId) {
+    if (navController) navController.goConnect();
+    const sel = $("play-model");
+    if ([...sel.options].some((o) => o.value === modelId)) sel.value = modelId;
+    $("play-prompt").focus();
   }
 
   async function refreshAll(silent = false) {
@@ -117,10 +125,11 @@
       if (myGen !== generation) return;
       state = st;
       providersList = arr(prov?.providers);
+      autoModesList = arr(st?.auto_modes);
       renderSummary();
-      renderProviders();
-      renderRoutingModes();
       renderModels();
+      renderAutoModes();
+      renderProviders();
       renderConnect();
       renderActivity();
       const pe = st?.stats?.persist_error;
@@ -139,10 +148,363 @@
 
   function renderSummary() {
     const activeProvs = providersList.filter((p) => p.enabled && p.authorized).length;
-    const freeOffers = arr(state?.snapshot?.offerings).filter((o) => o.tier === "verified_free").length;
-    $("summary-pill").textContent = activeProvs + " active · " + freeOffers + " free models";
+    const gm = groupedModels();
+    const multiCount = gm.filter((m) => m.provider_count >= 2).length;
+    const offersCount = gm.reduce((acc, m) => acc + arr(m.offerings).length, 0);
+    $("summary-pill").textContent = gm.length + " models · " + activeProvs + " providers";
+    $("m-unique").textContent = fmtCount(gm.length);
+    $("m-multi").textContent = fmtCount(multiCount);
+    $("m-offers").textContent = fmtCount(offersCount);
+    $("m-modes").textContent = fmtCount(autoModesList.length);
   }
 
+  // ── TAB 1: GROUPED MULTI-PROVIDER MODELS ──────────────────────────────────
+  function renderModels() {
+    const gm = groupedModels();
+    const pol = routingPolicy();
+    const prefs = state?.preferences || {};
+
+    // Provider filter dropdown
+    const provFilter = $("model-provider");
+    const allProvs = [...new Set(gm.flatMap((m) => arr(m.providers)))].sort();
+    const prevProv = provFilter.value;
+    provFilter.replaceChildren(el("option", "All providers"));
+    provFilter.options[0].value = "";
+    for (const pid of allProvs) {
+      const opt = el("option", pid);
+      opt.value = pid;
+      provFilter.append(opt);
+    }
+    if (allProvs.includes(prevProv)) provFilter.value = prevProv;
+
+    const q = ($("model-search").value || "").trim().toLowerCase();
+    const tierF = $("model-tier").value;
+    const tagF = $("model-tag").value;
+    const provF = provFilter.value;
+    const multiOnly = $("multi-only").checked;
+
+    const rows = gm.filter((m) => {
+      if (multiOnly && m.provider_count < 2) return false;
+      if (tierF && m.tier !== tierF) return false;
+      if (tagF && !arr(m.tags).includes(tagF)) return false;
+      if (provF && !arr(m.providers).includes(provF)) return false;
+      if (q) {
+        const hay = [m.canonical_id, ...arr(m.providers), ...arr(m.offerings).map((o) => o.model_id)].join(" ").toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+
+    rows.sort((a, b) => {
+      const ap = pol.pinned.indexOf(a.canonical_id);
+      const bp = pol.pinned.indexOf(b.canonical_id);
+      if ((ap >= 0) !== (bp >= 0)) return ap >= 0 ? -1 : 1;
+      if (ap >= 0 && bp >= 0) return ap - bp;
+      if (a.provider_count !== b.provider_count) return b.provider_count - a.provider_count;
+      if (a.score !== b.score) return b.score - a.score;
+      return a.canonical_id.localeCompare(b.canonical_id);
+    });
+
+    const pages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
+    modelPage = Math.max(0, Math.min(modelPage, pages - 1));
+    const slice = rows.slice(modelPage * PAGE_SIZE, (modelPage + 1) * PAGE_SIZE);
+
+    $("model-count").textContent = rows.length + " grouped model" + (rows.length === 1 ? "" : "s") + (pol.pinned.length ? " · " + pol.pinned.length + " pinned in auto" : "");
+    $("page-label").textContent = "Page " + (modelPage + 1) + " / " + pages;
+    $("prev").disabled = modelPage === 0;
+    $("next").disabled = modelPage >= pages - 1;
+
+    const tbody = $("models-body");
+    if (!slice.length) {
+      const tr = el("tr"), td = el("td", "No free models match. Enable providers and paste free API keys in the Providers tab.", "empty");
+      td.colSpan = 4;
+      tr.append(td);
+      tbody.replaceChildren(tr);
+      return;
+    }
+
+    const frag = document.createDocumentFragment();
+    for (const m of slice) {
+      const id = m.canonical_id;
+      const tr = el("tr");
+
+      // Column 1: Model ID + context + tags
+      const tdModel = el("td");
+      tdModel.append(el("div", id, "model-id"));
+      const capsRow = el("div", undefined, "caps-row");
+      if (m.max_context > 0) capsRow.append(badge(Math.round(m.max_context / 1024) + "K"));
+      for (const t of arr(m.tags)) {
+        const cls = t === "uncensored" ? "uncensored" : t === "reasoning" ? "flagship" : t === "coding" ? "strong" : "";
+        capsRow.append(badge(t, cls));
+      }
+      if (capsRow.childNodes.length) tdModel.append(capsRow);
+      tr.append(tdModel);
+
+      // Column 2: Quality tier
+      const tdTier = el("td");
+      tdTier.append(badge(m.tier || "fast", m.tier === "flagship" ? "flagship" : m.tier === "strong" ? "strong" : ""));
+      tr.append(tdTier);
+
+      // Column 3: Providers stack (expandable)
+      const tdProvs = el("td");
+      const stack = el("div", undefined, "prov-stack");
+      const isExp = expandedModels.has(id);
+      if (m.provider_count >= 2) {
+        stack.append(badge(m.provider_count + " providers " + (isExp ? "▾" : "▸"), "multi"));
+      }
+      for (const pid of arr(m.providers)) {
+        const isPref = prefs[id]?.provider_id === pid;
+        stack.append(badge(isPref ? "★ " + pid : pid, isPref ? "good" : ""));
+      }
+      stack.title = "Click to view exact upstream IDs and set preferred provider";
+      stack.addEventListener("click", () => {
+        if (expandedModels.has(id)) expandedModels.delete(id);
+        else expandedModels.add(id);
+        renderModels();
+      });
+      tdProvs.append(stack);
+      tr.append(tdProvs);
+
+      // Column 4: Routing actions
+      const tdAct = el("td");
+      const wrap = el("div", undefined, "row-actions");
+      const isPinned = pol.pinned.includes(id);
+      const isDisabled = pol.disabled.has(id);
+
+      const pinBtn = el("button", isPinned ? "Pinned ★" : "Pin", "button small-btn " + (isPinned ? "primary" : "subtle"));
+      pinBtn.type = "button";
+      pinBtn.addEventListener("click", () => {
+        const nextPinned = isPinned ? pol.pinned.filter((x) => x !== id) : [id, ...pol.pinned];
+        saveRouting({ mode: pol.mode, disabled_models: [...pol.disabled], pinned_models: nextPinned });
+      });
+
+      const autoBtn = el("button", isDisabled ? "Excluded" : "In auto", "button small-btn " + (isDisabled ? "danger" : "subtle"));
+      autoBtn.type = "button";
+      autoBtn.addEventListener("click", () => {
+        const nextDis = new Set(pol.disabled);
+        if (isDisabled) nextDis.delete(id);
+        else nextDis.add(id);
+        saveRouting({ mode: pol.mode, disabled_models: [...nextDis], pinned_models: pol.pinned });
+      });
+
+      const testBtn = el("button", "Test", "button small-btn subtle");
+      testBtn.type = "button";
+      testBtn.addEventListener("click", () => jumpToPlayground(id));
+
+      wrap.append(pinBtn, autoBtn, testBtn);
+      tdAct.append(wrap);
+      tr.append(tdAct);
+      frag.append(tr);
+
+      // Expandable drawer with all providers serving this model
+      if (isExp) {
+        const dtr = el("tr", undefined, "expanded-row");
+        const dtd = el("td");
+        dtd.colSpan = 4;
+        const drawer = el("div", undefined, "prov-drawer");
+        for (const off of arr(m.offerings)) {
+          const item = el("div", undefined, "prov-drawer-item");
+          const left = el("div");
+          left.append(badge(off.provider_id, "good"), el("span", "  " + off.model_id, "prov-drawer-id"));
+          const c = off.capabilities || {};
+          if (c.context > 0) left.append(el("span", "  "), badge(Math.round(c.context / 1024) + "K"));
+          if (c.tools) left.append(badge("Tools", "strong"));
+          if (c.vision) left.append(badge("Vision", "strong"));
+          const isPref = prefs[id]?.provider_id === off.provider_id && prefs[id]?.model_id === off.model_id;
+          const prefBtn = el("button", isPref ? "Preferred ★ (clear)" : "Prefer first", "button small-btn " + (isPref ? "primary" : "subtle"));
+          prefBtn.type = "button";
+          prefBtn.addEventListener("click", () => setPreference(id, isPref ? "" : off.provider_id, isPref ? "" : off.model_id));
+          item.append(left, prefBtn);
+          drawer.append(item);
+        }
+        dtd.append(drawer);
+        dtr.append(dtd);
+        frag.append(dtr);
+      }
+    }
+    tbody.replaceChildren(frag);
+  }
+
+  async function saveRouting(next) {
+    try {
+      await api("/admin/routing", { method: "POST", body: JSON.stringify(next) });
+      await refreshAll(true);
+      tell("Routing preferences updated.");
+    } catch (err) {
+      tell("Failed to save routing: " + err.message, true);
+    }
+  }
+
+  async function setPreference(canonicalId, providerId, modelId) {
+    try {
+      await api("/admin/preference", {
+        method: "POST",
+        body: JSON.stringify({ model: canonicalId, provider_id: providerId, model_id: modelId }),
+      });
+      await refreshAll(true);
+      tell(providerId ? "Preferred " + providerId + " for " + canonicalId + "." : "Cleared preferred provider.");
+    } catch (err) {
+      tell("Failed to set preference: " + err.message, true);
+    }
+  }
+
+  // ── TAB 2: AUTO MODES (BUILT-IN + CUSTOM) ─────────────────────────────────
+  function renderAutoModes() {
+    const builtinGrid = $("builtin-modes-grid");
+    const customGrid = $("custom-modes-grid");
+    const builtins = autoModesList.filter((m) => m.builtin);
+    const customs = autoModesList.filter((m) => !m.builtin);
+
+    const buildCard = (m) => {
+      const card = el("article", undefined, "mode-card" + (m.builtin ? "" : " custom"));
+      const head = el("div", undefined, "mode-head");
+      const titleBox = el("div");
+      titleBox.append(el("h3", m.name), el("div", m.model_id, "mode-slug"));
+      head.append(titleBox, badge(m.strategy, m.strategy === "speed" ? "multi" : m.strategy === "manual" ? "warn" : "flagship"));
+      card.append(head);
+      if (m.description) card.append(el("p", m.description));
+
+      const statsRow = el("div", undefined, "prov-badges");
+      statsRow.append(badge(m.matched_models_count + " models", m.matched_models_count > 0 ? "good" : "warn"));
+      statsRow.append(badge(m.matched_providers_count + " providers", m.matched_providers_count > 0 ? "multi" : ""));
+      if (m.require_tools) statsRow.append(badge("Tools"));
+      if (m.require_vision) statsRow.append(badge("Vision"));
+      if (m.require_reasoning) statsRow.append(badge("Reasoning"));
+      if (m.min_context > 0) statsRow.append(badge(Math.round(m.min_context / 1024) + "K+"));
+      card.append(statsRow);
+
+      const prev = arr(m.preview_models);
+      if (prev.length) {
+        const pvRow = el("div", undefined, "mode-preview");
+        for (const pm of prev) {
+          pvRow.append(badge(pm.id + (pm.providers > 1 ? " (" + pm.providers + ")" : "")));
+        }
+        card.append(pvRow);
+      }
+
+      const foot = el("div", undefined, "mode-foot");
+      const copyBtn = el("button", "Copy ID", "button small-btn subtle");
+      copyBtn.type = "button";
+      copyBtn.addEventListener("click", async () => {
+        try { await navigator.clipboard.writeText(m.model_id); tell("Copied " + m.model_id); } catch (_) { tell("Copy unavailable", true); }
+      });
+      const testBtn = el("button", "Test", "button small-btn primary");
+      testBtn.type = "button";
+      testBtn.addEventListener("click", () => jumpToPlayground(m.model_id));
+      foot.append(copyBtn, testBtn);
+
+      if (m.builtin) {
+        const cloneBtn = el("button", "Clone & customize", "button small-btn subtle");
+        cloneBtn.type = "button";
+        cloneBtn.addEventListener("click", () => openModeEditor({
+          id: (m.id || "default") + "-custom",
+          name: m.name + " (Custom)",
+          description: m.description,
+          strategy: m.strategy,
+          include_terms: m.include_terms,
+          exclude_terms: m.exclude_terms,
+          providers: m.providers,
+          require_tools: m.require_tools,
+          require_vision: m.require_vision,
+          require_reasoning: m.require_reasoning,
+          min_context: m.min_context,
+          models: m.models,
+        }, false));
+        foot.append(cloneBtn);
+      } else {
+        const editBtn = el("button", "Edit", "button small-btn subtle");
+        editBtn.type = "button";
+        editBtn.addEventListener("click", () => openModeEditor(m, true));
+        const delBtn = el("button", "Delete", "button small-btn danger");
+        delBtn.type = "button";
+        delBtn.addEventListener("click", () => deleteCustomMode(m.id));
+        foot.append(editBtn, delBtn);
+      }
+      card.append(foot);
+      return card;
+    };
+
+    builtinGrid.replaceChildren(...builtins.map(buildCard));
+    if (!customs.length) {
+      customGrid.replaceChildren(el("div", "No custom auto modes yet. Click \"+ New Auto Mode\" or clone a built-in mode above.", "panel empty"));
+    } else {
+      customGrid.replaceChildren(...customs.map(buildCard));
+    }
+  }
+
+  function openModeEditor(mode = null, isEdit = false) {
+    $("mode-editor").hidden = false;
+    $("mode-editor-title").textContent = isEdit ? "Edit Auto Mode: auto:" + mode.id : "Create custom Auto Mode";
+    $("me-id").value = mode?.id || "";
+    $("me-id").disabled = isEdit;
+    $("me-name").value = mode?.name || "";
+    $("me-desc").value = mode?.description || "";
+    $("me-strategy").value = mode?.strategy || "quality";
+    $("me-minctx").value = String(mode?.min_context || 0);
+    $("me-include").value = arr(mode?.include_terms).join(", ");
+    $("me-exclude").value = arr(mode?.exclude_terms).join(", ");
+    $("me-tools").checked = !!mode?.require_tools;
+    $("me-vision").checked = !!mode?.require_vision;
+    $("me-reason").checked = !!mode?.require_reasoning;
+    editorProviders = new Set(arr(mode?.providers));
+    editorModels = [...arr(mode?.models)];
+    renderEditorPickers();
+    $("mode-editor").scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  function renderEditorPickers() {
+    const pWrap = $("me-providers");
+    const activeProvs = providersList.filter((p) => p.enabled).map((p) => p.id);
+    const allChoices = [...new Set([...activeProvs, ...editorProviders])].sort();
+    pWrap.replaceChildren();
+    if (!allChoices.length) {
+      pWrap.append(el("small", "Enable providers first to filter by provider."));
+    } else {
+      for (const pid of allChoices) {
+        const btn = el("button", pid, "pill-toggle" + (editorProviders.has(pid) ? " on" : ""));
+        btn.type = "button";
+        btn.addEventListener("click", () => {
+          if (editorProviders.has(pid)) editorProviders.delete(pid);
+          else editorProviders.add(pid);
+          renderEditorPickers();
+        });
+        pWrap.append(btn);
+      }
+    }
+
+    const sel = $("me-model-pick");
+    sel.replaceChildren(el("option", "Select model to add…"));
+    sel.options[0].value = "";
+    for (const gm of groupedModels()) {
+      const opt = el("option", gm.canonical_id + " (" + gm.provider_count + " prov)");
+      opt.value = gm.canonical_id;
+      sel.append(opt);
+    }
+
+    const mList = $("me-models-list");
+    mList.replaceChildren();
+    for (const mid of editorModels) {
+      const chip = el("button", mid + " ✕", "chip active");
+      chip.type = "button";
+      chip.addEventListener("click", () => {
+        editorModels = editorModels.filter((x) => x !== mid);
+        renderEditorPickers();
+      });
+      mList.append(chip);
+    }
+  }
+
+  async function deleteCustomMode(id) {
+    try {
+      await api("/admin/auto-modes/" + encodeURIComponent(id), { method: "DELETE" });
+      await refreshAll(true);
+      tell("Deleted auto:" + id);
+    } catch (err) {
+      tell("Delete failed: " + err.message, true);
+    }
+  }
+
+  // ── TAB 3: PROVIDERS ──────────────────────────────────────────────────────
   function renderProviders() {
     const grid = $("provider-grid");
     const q = ($("prov-search").value || "").trim().toLowerCase();
@@ -152,14 +514,11 @@
       if (q && !(p.name.toLowerCase().includes(q) || p.id.toLowerCase().includes(q) || (p.free_note || "").toLowerCase().includes(q))) return false;
       return true;
     });
-
-    // Sort active providers first, then major -> aggregator -> keyless -> community
     const catRank = { major: 0, aggregator: 1, keyless: 2, community: 3 };
     filtered.sort((a, b) => {
       if (a.enabled !== b.enabled) return a.enabled ? -1 : 1;
       if ((a.verified_free > 0) !== (b.verified_free > 0)) return a.verified_free > 0 ? -1 : 1;
-      const ra = catRank[a.category] ?? 9;
-      const rb = catRank[b.category] ?? 9;
+      const ra = catRank[a.category] ?? 9, rb = catRank[b.category] ?? 9;
       if (ra !== rb) return ra - rb;
       return a.name.localeCompare(b.name);
     });
@@ -172,7 +531,6 @@
     const frag = document.createDocumentFragment();
     for (const p of filtered) {
       const card = el("article", undefined, "prov-card" + (p.enabled && p.authorized ? " is-on" : ""));
-
       const head = el("div", undefined, "prov-head");
       const titleBox = el("div", undefined, "prov-title");
       const nameRow = el("div", undefined, "prov-name");
@@ -185,31 +543,22 @@
         nameRow.append(link);
       }
       titleBox.append(nameRow, el("div", p.free_note || p.discovery, "prov-note"));
-
       const toggle = el("button", p.enabled ? "ON" : "OFF", "toggle-btn" + (p.enabled ? " on" : ""));
       toggle.type = "button";
       toggle.addEventListener("click", () => updateProvider(p.id, { enabled: !p.enabled, sync: !p.enabled }));
       head.append(titleBox, toggle);
 
       const badges = el("div", undefined, "prov-badges");
-      if (p.enabled && p.authorized && p.verified_free > 0) {
-        badges.append(badge(p.verified_free + " free models", "good"));
-      } else if (p.enabled && p.authorized) {
-        badges.append(badge(p.error && p.error !== "disabled" ? "Sync issue" : "Ready · syncing", p.error && p.error !== "disabled" ? "warn" : "strong"));
-      } else if (p.enabled && !p.authorized) {
-        badges.append(badge("Key needed", "warn"));
-      } else {
-        badges.append(badge("Disabled"));
-      }
+      if (p.enabled && p.authorized && p.verified_free > 0) badges.append(badge(p.verified_free + " free models", "good"));
+      else if (p.enabled && p.authorized) badges.append(badge(p.error && p.error !== "disabled" ? "Sync issue" : "Ready", p.error && p.error !== "disabled" ? "warn" : "strong"));
+      else if (p.enabled && !p.authorized) badges.append(badge("Key needed", "warn"));
+      else badges.append(badge("Disabled"));
       if (p.keyless) badges.append(badge("No key"));
       else if (p.key_source === "env") badges.append(badge("Key: ENV", "strong"));
       else if (p.key_source === "ui") badges.append(badge("Key: Saved", "good"));
-
       card.append(head, badges);
 
-      if (p.error && p.error !== "disabled" && p.enabled) {
-        card.append(el("div", p.error, "prov-err"));
-      }
+      if (p.error && p.error !== "disabled" && p.enabled) card.append(el("div", p.error, "prov-err"));
 
       if (p.requires_base_url) {
         const row = el("div", undefined, "prov-actions");
@@ -234,10 +583,7 @@
         saveBtn.type = "button";
         saveBtn.addEventListener("click", async () => {
           const val = keyIn.value.trim();
-          if (!val) {
-            tell("Paste an API key first.", true);
-            return;
-          }
+          if (!val) { tell("Paste an API key first.", true); return; }
           keyIn.value = "";
           await updateProvider(p.id, { api_key: val, enabled: true, sync: true });
         });
@@ -257,7 +603,6 @@
         row.append(syncBtn);
         card.append(row);
       }
-
       frag.append(card);
     }
     grid.replaceChildren(frag);
@@ -266,175 +611,49 @@
   async function updateProvider(id, payload) {
     tell("Updating " + id + "…");
     try {
-      const res = await api("/admin/providers", {
-        method: "POST",
-        body: JSON.stringify({ id, ...payload }),
-      });
+      const res = await api("/admin/providers", { method: "POST", body: JSON.stringify({ id, ...payload }) });
       await refreshAll(true);
-      if (res.sync_error) tell(id + " saved, but sync returned: " + res.sync_error, true);
-      else tell(id + " updated successfully.");
+      if (res.sync_error) tell(id + " saved, sync error: " + res.sync_error, true);
+      else tell(id + " updated.");
     } catch (err) {
       tell("Failed to update " + id + ": " + err.message, true);
     }
   }
 
-  function renderRoutingModes() {
-    const pol = routingPolicy();
-    for (const btn of $("routing-modes").querySelectorAll(".mode-btn")) {
-      btn.classList.toggle("active", btn.dataset.mode === pol.mode);
-    }
-  }
-
-  async function saveRouting(next) {
-    try {
-      await api("/admin/routing", { method: "POST", body: JSON.stringify(next) });
-      await refreshAll(true);
-      tell("Routing policy saved.");
-    } catch (err) {
-      tell("Failed to save routing: " + err.message, true);
-    }
-  }
-
-  function renderModels() {
-    const offers = arr(state?.snapshot?.offerings);
-    const pol = routingPolicy();
-    const provFilter = $("model-provider");
-    const provIDs = [...new Set(offers.map((o) => o.provider_id))].sort();
-    const prevProv = provFilter.value;
-    provFilter.replaceChildren(el("option", "All providers"));
-    provFilter.options[0].value = "";
-    for (const id of provIDs) {
-      const opt = el("option", id);
-      opt.value = id;
-      provFilter.append(opt);
-    }
-    if (provIDs.includes(prevProv)) provFilter.value = prevProv;
-
-    const q = ($("model-search").value || "").trim().toLowerCase();
-    const tierF = $("model-tier").value;
-    const provF = provFilter.value;
-    const showExcluded = $("show-excluded").checked;
-
-    const rows = offers.filter((o) => {
-      if (!showExcluded && o.tier !== "verified_free") return false;
-      if (provF && o.provider_id !== provF) return false;
-      const qr = qualityOf(o);
-      if (tierF && qr.tier !== tierF) return false;
-      if (q && !(o.canonical_id.toLowerCase().includes(q) || o.model_id.toLowerCase().includes(q) || o.provider_id.toLowerCase().includes(q))) return false;
-      return true;
-    });
-
-    rows.sort((a, b) => {
-      const ap = pol.pinned.indexOf(a.canonical_id);
-      const bp = pol.pinned.indexOf(b.canonical_id);
-      if ((ap >= 0) !== (bp >= 0)) return ap >= 0 ? -1 : 1;
-      if (ap >= 0 && bp >= 0) return ap - bp;
-      const qa = qualityOf(a).score;
-      const qb = qualityOf(b).score;
-      if (qa !== qb) return qb - qa;
-      return a.model_id.localeCompare(b.model_id);
-    });
-
-    const pages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
-    modelPage = Math.max(0, Math.min(modelPage, pages - 1));
-    const slice = rows.slice(modelPage * PAGE_SIZE, (modelPage + 1) * PAGE_SIZE);
-
-    $("model-count").textContent = rows.length + " model" + (rows.length === 1 ? "" : "s") + (pol.pinned.length ? " · " + pol.pinned.length + " pinned" : "");
-    $("page-label").textContent = "Page " + (modelPage + 1) + " / " + pages;
-    $("prev").disabled = modelPage === 0;
-    $("next").disabled = modelPage >= pages - 1;
-
-    const tbody = $("models-body");
-    if (!slice.length) {
-      const tr = el("tr");
-      const td = el("td", "No free models yet. Enable a provider and add a free API key in the Providers tab.", "empty");
-      td.colSpan = 5;
-      tr.append(td);
-      tbody.replaceChildren(tr);
-      return;
-    }
-
-    const frag = document.createDocumentFragment();
-    for (const o of slice) {
-      const tr = el("tr");
-      const tdModel = el("td");
-      tdModel.append(el("span", o.model_id, "model-id"));
-      if (o.canonical_id !== o.provider_id + ":" + o.model_id) {
-        tdModel.append(el("span", o.canonical_id, "model-sub"));
-      }
-      tr.append(tdModel);
-
-      const tdProv = el("td");
-      tdProv.append(badge(o.provider_id, o.tier === "verified_free" ? "good" : "warn"));
-      tr.append(tdProv);
-
-      const qr = qualityOf(o);
-      const tdTier = el("td");
-      if (o.tier === "verified_free") {
-        tdTier.append(badge(qr.tier, qr.tier === "flagship" ? "flagship" : qr.tier === "strong" ? "strong" : ""));
-      } else {
-        tdTier.append(badge(o.tier || "excluded", "bad"));
-      }
-      tr.append(tdTier);
-
-      const tdCaps = el("td");
-      const c = o.capabilities || {};
-      if (c.context > 0) tdCaps.append(badge(Math.round(c.context / 1024) + "K"));
-      if (c.tools) tdCaps.append(badge("Tools", "strong"));
-      if (c.vision) tdCaps.append(badge("Vision", "strong"));
-      if (c.reasoning) tdCaps.append(badge("Reasoning", "flagship"));
-      if (!tdCaps.childNodes.length) tdCaps.textContent = "—";
-      tr.append(tdCaps);
-
-      const tdAct = el("td");
-      if (o.tier === "verified_free") {
-        const wrap = el("div", undefined, "row-actions");
-        const isPinned = pol.pinned.includes(o.canonical_id);
-        const isDisabled = pol.disabled.has(o.canonical_id);
-
-        const pinBtn = el("button", isPinned ? "Pinned ★" : "Pin", "button small-btn " + (isPinned ? "primary" : "subtle"));
-        pinBtn.type = "button";
-        pinBtn.addEventListener("click", () => {
-          const nextPinned = isPinned ? pol.pinned.filter((x) => x !== o.canonical_id) : [o.canonical_id, ...pol.pinned];
-          saveRouting({ mode: pol.mode, disabled_models: [...pol.disabled], pinned_models: nextPinned });
-        });
-
-        const enBtn = el("button", isDisabled ? "Excluded" : "In auto", "button small-btn " + (isDisabled ? "danger" : "subtle"));
-        enBtn.type = "button";
-        enBtn.addEventListener("click", () => {
-          const nextDis = new Set(pol.disabled);
-          if (isDisabled) nextDis.delete(o.canonical_id);
-          else nextDis.add(o.canonical_id);
-          saveRouting({ mode: pol.mode, disabled_models: [...nextDis], pinned_models: pol.pinned });
-        });
-        wrap.append(pinBtn, enBtn);
-        tdAct.append(wrap);
-      } else {
-        tdAct.append(el("small", o.reason || "Not verified free"));
-      }
-      tr.append(tdAct);
-      frag.append(tr);
-    }
-    tbody.replaceChildren(frag);
-  }
-
+  // ── TAB 4: CONNECT & CODEX CATALOG ────────────────────────────────────────
   function renderConnect() {
-    const ids = availableModelIDs();
-    const fillSelect = (sel, fallbackVal) => {
-      const prev = sel.value || fallbackVal;
+    const modeIDs = autoModesList.map((m) => m.model_id);
+    const gmIDs = groupedModels().map((m) => m.canonical_id);
+    const totalEntries = modeIDs.length + gmIDs.length;
+    $("catalog-badge").textContent = gmIDs.length + " models + " + modeIDs.length + " auto modes";
+
+    const fillSelect = (sel) => {
+      const prev = sel.value || "auto";
       sel.replaceChildren();
-      const base = ["auto", "auto:best", "auto:fast"];
-      const all = [...new Set([...base, ...ids])];
-      for (const id of all) {
-        const opt = el("option", id === "auto" ? "auto (follows your strategy)" : id === "auto:best" ? "auto:best (strongest free model)" : id === "auto:fast" ? "auto:fast (fastest free model)" : id);
-        opt.value = id;
-        sel.append(opt);
+      const gAuto = el("optgroup");
+      gAuto.label = "Auto Modes";
+      for (const m of autoModesList) {
+        const opt = el("option", m.model_id + " — " + m.name);
+        opt.value = m.model_id;
+        gAuto.append(opt);
       }
-      sel.value = all.includes(prev) ? prev : "auto";
+      sel.append(gAuto);
+      if (gmIDs.length) {
+        const gMod = el("optgroup");
+        gMod.label = "Grouped Free Models";
+        for (const id of gmIDs) {
+          const opt = el("option", id);
+          opt.value = id;
+          gMod.append(opt);
+        }
+        sel.append(gMod);
+      }
+      sel.value = [...modeIDs, ...gmIDs].includes(prev) ? prev : "auto";
     };
-    fillSelect($("client-model"), "auto");
-    fillSelect($("play-model"), "auto");
+    fillSelect($("client-model"));
+    fillSelect($("play-model"));
     updateSnippets();
+    void totalEntries;
   }
 
   function updateSnippets() {
@@ -443,6 +662,8 @@
     $("codex-config").textContent = [
       `model = ${JSON.stringify(model)}`,
       `model_provider = "olr"`,
+      `model_catalog_url = ${JSON.stringify(base + "/codex/models")}`,
+      `# Or offline file: model_catalog_json = "~/.codex/olr-models.json"`,
       ``,
       `[model_providers.olr]`,
       `name = "Open LLM Router"`,
@@ -450,6 +671,10 @@
       `env_key = "OLR_TOKEN"`,
       `wire_api = "responses"`,
     ].join("\n");
+
+    const openCodeModels = {};
+    for (const m of autoModesList) openCodeModels[m.model_id] = { name: m.name };
+    for (const gm of groupedModels()) openCodeModels[gm.canonical_id] = { name: gm.canonical_id + " (" + gm.provider_count + " prov)" };
 
     $("opencode-config").textContent = JSON.stringify({
       $schema: "https://opencode.ai/config.json",
@@ -459,7 +684,7 @@
           npm: "@ai-sdk/openai-compatible",
           name: "Open LLM Router",
           options: { baseURL: base, apiKey: "{env:OLR_TOKEN}" },
-          models: { [model]: { name: model } },
+          models: openCodeModels,
         },
       },
     }, null, 2);
@@ -467,18 +692,19 @@
     $("curl-config").textContent = `curl -sS ${base}/chat/completions \\\n  -H "Authorization: Bearer $OLR_TOKEN" \\\n  -H "Content-Type: application/json" \\\n  -d '${JSON.stringify({ model, messages: [{ role: "user", content: "Hello!" }] })}'`;
   }
 
+  // ── TAB 5: ACTIVITY ───────────────────────────────────────────────────────
   function renderActivity() {
     const active = providersList.filter((p) => p.enabled);
-    const freeOffers = arr(state?.snapshot?.offerings).filter((o) => o.tier === "verified_free");
-    const uniqueIDs = new Set(freeOffers.map((o) => o.canonical_id));
+    const gm = groupedModels();
+    const offersCount = gm.reduce((acc, m) => acc + arr(m.offerings).length, 0);
     const hist = arr(state?.history);
     const eligibleHist = hist.filter((h) => h.success || (h.failure !== "request" && h.failure !== "canceled"));
     const succRate = eligibleHist.length ? eligibleHist.filter((h) => h.success).length / eligibleHist.length : NaN;
 
     $("metric-providers").textContent = fmtCount(active.length);
     $("metric-providers-sub").textContent = active.filter((p) => p.authorized).length + " authorized";
-    $("metric-offers").textContent = fmtCount(freeOffers.length);
-    $("metric-models").textContent = fmtCount(uniqueIDs.size);
+    $("metric-offers").textContent = fmtCount(offersCount);
+    $("metric-models").textContent = fmtCount(gm.length);
     $("metric-success").textContent = fmtPct(succRate);
 
     const pBody = $("active-providers-body");
@@ -529,7 +755,7 @@
     const qBody = $("quotas-body");
     const quotas = arr(state?.stats?.quotas);
     if (!quotas.length) {
-      const tr = el("tr"), td = el("td", "No local quota observations yet.", "empty");
+      const tr = el("tr"), td = el("td", "No quota observations yet.", "empty");
       td.colSpan = 4;
       tr.append(td);
       qBody.replaceChildren(tr);
@@ -553,6 +779,7 @@
     token = "";
     state = null;
     providersList = [];
+    autoModesList = [];
     clearInterval(refreshTimer);
     for (const c of requests) c.abort();
     requests.clear();
@@ -602,6 +829,51 @@
     }
   });
 
+  for (const id of ["model-search", "model-tier", "model-tag", "model-provider", "multi-only"]) {
+    $(id).addEventListener(id === "model-search" ? "input" : "change", () => {
+      modelPage = 0;
+      renderModels();
+    });
+  }
+  $("prev").addEventListener("click", () => { modelPage--; renderModels(); });
+  $("next").addEventListener("click", () => { modelPage++; renderModels(); });
+
+  $("new-mode-btn").addEventListener("click", () => openModeEditor(null, false));
+  $("mode-cancel-btn").addEventListener("click", () => { $("mode-editor").hidden = true; });
+  $("me-model-add").addEventListener("click", () => {
+    const val = $("me-model-pick").value;
+    if (val && !editorModels.includes(val)) {
+      editorModels.push(val);
+      renderEditorPickers();
+    }
+  });
+  $("mode-editor").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const parseCSV = (s) => s.split(",").map((x) => x.trim()).filter(Boolean);
+    const payload = {
+      id: $("me-id").value.trim().toLowerCase(),
+      name: $("me-name").value.trim(),
+      description: $("me-desc").value.trim(),
+      strategy: $("me-strategy").value,
+      min_context: Number($("me-minctx").value) || 0,
+      include_terms: parseCSV($("me-include").value),
+      exclude_terms: parseCSV($("me-exclude").value),
+      require_tools: $("me-tools").checked,
+      require_vision: $("me-vision").checked,
+      require_reasoning: $("me-reason").checked,
+      providers: [...editorProviders],
+      models: [...editorModels],
+    };
+    try {
+      const res = await api("/admin/auto-modes", { method: "POST", body: JSON.stringify(payload) });
+      $("mode-editor").hidden = true;
+      await refreshAll(true);
+      tell("Saved " + (res.model_id || payload.id));
+    } catch (err) {
+      tell("Could not save auto mode: " + err.message, true);
+    }
+  });
+
   $("prov-search").addEventListener("input", renderProviders);
   $("prov-chips").addEventListener("click", (e) => {
     const btn = e.target.closest(".chip");
@@ -611,33 +883,29 @@
     renderProviders();
   });
 
-  $("routing-modes").addEventListener("click", (e) => {
-    const btn = e.target.closest(".mode-btn");
-    if (!btn) return;
-    const pol = routingPolicy();
-    saveRouting({ mode: btn.dataset.mode, disabled_models: [...pol.disabled], pinned_models: pol.pinned });
-  });
-
-  for (const id of ["model-search", "model-tier", "model-provider", "show-excluded"]) {
-    $(id).addEventListener(id === "model-search" ? "input" : "change", () => {
-      modelPage = 0;
-      renderModels();
-    });
-  }
-  $("prev").addEventListener("click", () => { modelPage--; renderModels(); });
-  $("next").addEventListener("click", () => { modelPage++; renderModels(); });
-
   $("client-model").addEventListener("change", updateSnippets);
   for (const [btnId, preId] of [["copy-codex", "codex-config"], ["copy-opencode", "opencode-config"], ["copy-curl", "curl-config"]]) {
     $(btnId).addEventListener("click", async () => {
-      try {
-        await navigator.clipboard.writeText($(preId).textContent);
-        tell("Copied snippet to clipboard.");
-      } catch (_) {
-        tell("Clipboard unavailable — select and copy manually.", true);
-      }
+      try { await navigator.clipboard.writeText($(preId).textContent); tell("Copied to clipboard."); }
+      catch (_) { tell("Clipboard unavailable — copy manually.", true); }
     });
   }
+
+  $("download-codex").addEventListener("click", async () => {
+    try {
+      const data = await api("/admin/codex-catalog?download=1");
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = el("a");
+      a.href = url;
+      a.download = "olr-models.json";
+      a.click();
+      URL.revokeObjectURL(url);
+      tell("Downloaded olr-models.json (" + arr(data?.models).length + " entries).");
+    } catch (err) {
+      tell("Download failed: " + err.message, true);
+    }
+  });
 
   $("play-form").addEventListener("submit", async (e) => {
     e.preventDefault();
@@ -645,8 +913,8 @@
     playController = new AbortController();
     $("send").disabled = true;
     $("abort").hidden = false;
-    $("play-meta").textContent = "Running…";
-    $("play-output").textContent = "Waiting for response…";
+    $("play-meta").textContent = "Routing…";
+    $("play-output").textContent = "Waiting for free model response…";
     const t0 = performance.now();
     try {
       const model = $("play-model").value || "auto";

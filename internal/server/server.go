@@ -81,6 +81,7 @@ func New(cfg core.Config, cat *catalog.Manager, router *routing.Engine, client *
 			_ = cat.UpdateProvider(resolved)
 		}
 		g.providers[p.ID] = resolved
+		router.UpdateProvider(resolved)
 	}
 	// Apply overrides for providers that weren't in expanded (e.g. cloudflare once base_url is saved in UI)
 	for _, b := range catalog.Builtins() {
@@ -101,6 +102,7 @@ func New(cfg core.Config, cat *catalog.Manager, router *routing.Engine, client *
 			}
 			if err := cat.UpdateProvider(resolved); err == nil {
 				g.providers[b.ID] = resolved
+				router.UpdateProvider(resolved)
 			}
 		}
 	}
@@ -119,6 +121,11 @@ func New(cfg core.Config, cat *catalog.Manager, router *routing.Engine, client *
 	mux.Handle("POST /admin/providers", g.auth(http.HandlerFunc(g.updateProvider)))
 	mux.Handle("GET /admin/routing", g.auth(http.HandlerFunc(g.getRoutingPolicy)))
 	mux.Handle("POST /admin/routing", g.auth(http.HandlerFunc(g.setRoutingPolicy)))
+	mux.Handle("GET /admin/auto-modes", g.auth(http.HandlerFunc(g.listAutoModes)))
+	mux.Handle("POST /admin/auto-modes", g.auth(http.HandlerFunc(g.saveAutoMode)))
+	mux.Handle("DELETE /admin/auto-modes/{id}", g.auth(http.HandlerFunc(g.deleteAutoMode)))
+	mux.Handle("GET /v1/codex/models", g.auth(http.HandlerFunc(g.codexCatalog)))
+	mux.Handle("GET /admin/codex-catalog", g.auth(http.HandlerFunc(g.codexCatalog)))
 	ui, e := web.New()
 	if e != nil {
 		return nil, e
@@ -190,13 +197,11 @@ func (g *Gateway) modelList() []any {
 		ids = append(ids, id)
 	}
 	sort.Strings(ids)
-	models := make([]any, 0, len(ids)+3)
+	models := make([]any, 0, len(ids)+16)
 	if len(ids) > 0 && g.cfg.UseBuiltinFreeProviders {
-		models = append(models,
-			object{"id": "auto", "object": "model", "created": 0, "owned_by": "open-llm-router"},
-			object{"id": "auto:best", "object": "model", "created": 0, "owned_by": "open-llm-router"},
-			object{"id": "auto:fast", "object": "model", "created": 0, "owned_by": "open-llm-router"},
-		)
+		for _, m := range g.allAutoModes() {
+			models = append(models, object{"id": m.ModelID(), "object": "model", "created": 0, "owned_by": "open-llm-router"})
+		}
 	}
 	for _, id := range ids {
 		models = append(models, object{"id": id, "object": "model", "created": 0, "owned_by": "open-llm-router"})
@@ -215,6 +220,7 @@ func (g *Gateway) ready(w http.ResponseWriter, r *http.Request) {
 }
 func (g *Gateway) state(w http.ResponseWriter, r *http.Request) {
 	snap := g.catalog.Snapshot()
+	avail := g.available()
 	ranks := map[string]object{}
 	for _, o := range snap.Offerings {
 		tier, score := catalog.ModelQualityRank(o.ModelID)
@@ -225,6 +231,8 @@ func (g *Gateway) state(w http.ResponseWriter, r *http.Request) {
 		"stats":            g.routing.Stats(),
 		"history":          g.routing.History(),
 		"available_models": g.modelList(),
+		"grouped_models":   groupedModelSummaries(snap.Offerings),
+		"auto_modes":       g.autoModeSummaries(avail),
 		"preferences":      g.preferences.snapshot(),
 		"routing_policy":   g.runtime.routing(),
 		"quality_ranks":    ranks,
@@ -358,7 +366,7 @@ func (g *Gateway) generate(w http.ResponseWriter, r *http.Request, responses boo
 		return
 	}
 	available := g.available()
-	isAuto := p.model == "auto" || p.model == "auto:best" || p.model == "auto:fast"
+	autoMode, isAuto := g.lookupAutoMode(p.model)
 	policy := g.runtime.routing()
 	disabled := map[string]bool{}
 	for _, d := range policy.DisabledModels {
@@ -370,7 +378,10 @@ func (g *Gateway) generate(w http.ResponseWriter, r *http.Request, responses boo
 		if !isAuto && o.CanonicalID != p.model {
 			continue
 		}
-		if isAuto && disabled[o.CanonicalID] {
+		if isAuto && p.model == "auto" && disabled[o.CanonicalID] {
+			continue
+		}
+		if isAuto && !matchesAutoModeOffering(autoMode, o) {
 			continue
 		}
 		matching = true
@@ -402,7 +413,7 @@ func (g *Gateway) generate(w http.ResponseWriter, r *http.Request, responses boo
 	}
 	var candidates []core.Offering
 	if isAuto {
-		candidates = g.orderAutoCandidates(eligible, p.model, policy, p.req, time.Now())
+		candidates = g.filterAndRankAutoMode(autoMode, eligible, p.req, time.Now())
 	} else {
 		candidates = g.routing.Candidates(eligible, p.model, p.req, time.Now())
 	}

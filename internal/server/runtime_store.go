@@ -27,9 +27,10 @@ type RoutingPolicy struct {
 }
 
 type runtimeData struct {
-	Version   int                         `json:"version"`
-	Providers map[string]ProviderOverride `json:"providers"`
-	Routing   RoutingPolicy               `json:"routing"`
+	Version     int                         `json:"version"`
+	Providers   map[string]ProviderOverride `json:"providers"`
+	Routing     RoutingPolicy               `json:"routing"`
+	CustomModes []AutoMode                  `json:"custom_modes,omitempty"`
 }
 
 type runtimeStore struct {
@@ -142,6 +143,42 @@ func (s *runtimeStore) setRouting(p RoutingPolicy) error {
 	p.PinnedModels = dedupeStrings(p.PinnedModels, 128)
 	s.data.Routing = p
 	return s.saveLocked()
+}
+
+func (s *runtimeStore) customModes() []AutoMode {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	out := make([]AutoMode, len(s.data.CustomModes))
+	for i, m := range s.data.CustomModes {
+		out[i] = cloneAutoMode(m)
+	}
+	return out
+}
+
+func (s *runtimeStore) upsertCustomMode(m AutoMode) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	m.Builtin = false
+	for i := range s.data.CustomModes {
+		if s.data.CustomModes[i].ID == m.ID {
+			s.data.CustomModes[i] = cloneAutoMode(m)
+			return s.saveLocked()
+		}
+	}
+	s.data.CustomModes = append(s.data.CustomModes, cloneAutoMode(m))
+	return s.saveLocked()
+}
+
+func (s *runtimeStore) deleteCustomMode(id string) (bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for i := range s.data.CustomModes {
+		if s.data.CustomModes[i].ID == id {
+			s.data.CustomModes = append(s.data.CustomModes[:i], s.data.CustomModes[i+1:]...)
+			return true, s.saveLocked()
+		}
+	}
+	return false, nil
 }
 
 func dedupeStrings(in []string, max int) []string {

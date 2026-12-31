@@ -122,12 +122,27 @@ func quotaCircuit(p core.ProviderConfig) string { return "quota:" + groupKey(p) 
 // offeringEligible checks the same immutable restrictions again at reservation.
 func (e *Engine) offeringEligible(o core.Offering, now time.Time) bool {
 	p, exists := e.providers[o.ProviderID]
-	return exists && p.Enabled && o.ProviderID != "" && o.ModelID != "" &&
+	return exists && p.EffectiveEnabled() && o.ProviderID != "" && o.ModelID != "" &&
 		o.CanonicalID != "" && o.Tier == core.VerifiedFree && o.Evidence != "" &&
 		!o.VerifiedAt.IsZero() && !o.VerifiedAt.After(now) &&
 		now.Sub(o.VerifiedAt) <= e.maxAge &&
 		(o.FreeUntil.IsZero() || now.Before(o.FreeUntil)) &&
-		(p.APIKeyEnv == "" || os.Getenv(p.APIKeyEnv) != "")
+		(p.APIKeyEnv == "" || p.Key() != "")
+}
+
+// UpdateProvider registers or updates a provider config in the routing engine
+// when toggled or given a key via the local dashboard.
+func (e *Engine) UpdateProvider(p core.ProviderConfig) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	e.providers[p.ID] = p
+	g := groupKey(p)
+	if _, ok := e.groups[g]; !ok {
+		b := e.groups[g]
+		b.PerMinute = p.RequestsPerMinute
+		b.PerDay = p.RequestsPerDay
+		e.groups[g] = b
+	}
 }
 
 func meets(c core.Capabilities, r core.Requirements, localUnknownCap int) bool {

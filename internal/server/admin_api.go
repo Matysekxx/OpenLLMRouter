@@ -153,6 +153,7 @@ func (g *Gateway) updateProvider(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	g.setProviderCfg(in.ID, resolved)
+	g.routing.UpdateProvider(resolved)
 
 	var syncErr string
 	if in.Sync && resolved.EffectiveEnabled() && resolved.Authorized() {

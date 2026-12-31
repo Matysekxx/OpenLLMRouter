@@ -248,7 +248,12 @@ func (m *Manager) discover(ctx context.Context, p core.ProviderConfig, now time.
 		if hasPricingPolicy(p) {
 			classifyPublishedPrice(p, item, &o, now)
 			if o.Tier == core.VerifiedFree {
-				if stable := publishedIdentity(item); stable != "" {
+				if p.NormalizeModels {
+					if norm := NormalizeCanonicalID(item.ID); norm != "" {
+						o.CanonicalID = norm
+						o.Reason += "; grouped canonical ID"
+					}
+				} else if stable := publishedIdentity(item); stable != "" {
 					o.CanonicalID = stable
 					o.Reason += "; identity: matching published release slug and HF repo"
 				}
@@ -256,7 +261,12 @@ func (m *Manager) discover(ctx context.Context, p core.ProviderConfig, now time.
 		} else if p.Discovery == "free_alias" || p.Discovery == "free_tier" || p.Discovery == "google" {
 			classifyFreeMode(p, item, &o, now)
 			if o.Tier == core.VerifiedFree {
-				if stable := publishedIdentity(item); stable != "" {
+				if p.NormalizeModels {
+					if norm := NormalizeCanonicalID(item.ID); norm != "" {
+						o.CanonicalID = norm
+						o.Reason += "; grouped canonical ID"
+					}
+				} else if stable := publishedIdentity(item); stable != "" {
 					o.CanonicalID = stable
 					o.Reason += "; identity: matching published release slug and HF repo"
 				}

@@ -44,6 +44,7 @@ type ProviderConfig struct {
 	ModelsPath          string            `json:"models_path,omitempty"`
 	TranslateResponses  bool              `json:"translate_responses,omitempty"`
 	ForceSingleToolCall bool              `json:"force_single_tool_call,omitempty"`
+	NormalizeModels     bool              `json:"normalize_models,omitempty"`
 	ExtraHeaders        map[string]string `json:"extra_headers,omitempty"`
 	FreeSuffixes        []string          `json:"free_suffixes,omitempty"`
 	FreePrefixes        []string          `json:"free_prefixes,omitempty"`

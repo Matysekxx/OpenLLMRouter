@@ -477,6 +477,9 @@ func ApplyBuiltinDefaults(p core.ProviderConfig) core.ProviderConfig {
 	}
 	if p.Discovery == "auto" {
 		p.TranslateResponses = true
+		if !p.AllowHTTP {
+			p.NormalizeModels = true
+		}
 	}
 	if p.BaseURL == "" {
 		p.BaseURL = b.BaseURL
@@ -549,6 +552,7 @@ func ExpandBuiltinProviders(cfg core.Config) core.Config {
 			AutoEnableWithKey:  !b.Keyless,
 			Enabled:            false,
 			TranslateResponses: true,
+			NormalizeModels:    true,
 		}
 		if b.ID == "orcarouter" {
 			p.UnknownContextLimit = 4096
