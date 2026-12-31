@@ -50,6 +50,7 @@ describe('Free-model discovery audit across all providers', () => {
       { platform: 'kilo', freeId: 'meta/llama-3.3-70b:free', paidId: 'meta/llama-3.3-70b' },
       { platform: 'routeway', freeId: 'meta/llama-3.3-70b:free', paidId: 'meta/llama-3.3-70b' },
       { platform: 'bazaarlink', freeId: 'auto:free', paidId: 'deepseek/deepseek-v4-flash' },
+      { platform: 'xkiro', freeId: 'openai/gpt-6-luna:free', paidId: 'openai/gpt-6-luna' },
     ];
     for (const { platform, freeId, paidId } of cases) {
       expect(requiresFreeAlias(platform), platform).toBe(true);
@@ -60,6 +61,14 @@ describe('Free-model discovery audit across all providers', () => {
         `${platform} rejects explicit paid metadata on ${freeId}`,
       ).toBe(false);
     }
+    // Live-probed Kilo and OpenRouter edge cases (leading `~`, `-free`, `kilo-auto/free`, `openrouter/free`).
+    expect(acceptsVerifiedFreeModel('openrouter', { id: '~z-ai/glm-latest:free' })).toBe(true);
+    expect(acceptsVerifiedFreeModel('kilo', { id: '~recursive/flint-latest:free' })).toBe(true);
+    expect(acceptsVerifiedFreeModel('kilo', { id: 'upstage/solar-mini-4-5-free' })).toBe(true);
+    expect(acceptsVerifiedFreeModel('kilo', { id: 'kilo-auto/free' })).toBe(true);
+    expect(acceptsVerifiedFreeModel('kilo', { id: 'openrouter/free' })).toBe(true);
+    // BazaarLink publishes `deepseek-flash-free` with nonzero pricing — must remain rejected.
+    expect(acceptsVerifiedFreeModel('bazaarlink', { id: 'deepseek-flash-free', isFree: false, priceNote: '$0.2/M in' })).toBe(false);
   });
 
   it('points kilo modelsUrl at /api/gateway/models instead of /v1/models', () => {

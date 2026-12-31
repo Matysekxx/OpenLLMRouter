@@ -42,14 +42,14 @@
 ## v0.5 – Smart Routing Engine 2.0
 
 - [ ] Refaktorovat existující router a fallback engine.
-- [ ] Přidat striktní režim free-only bez přechodu na placený model.
+- [x] Přidat striktní režim free-only bez přechodu na placený model.
 - [ ] Zohledňovat tools, vision, reasoning a kontextové okno.
 - [ ] Vylepšit modelové skupiny a automatické rozpoznávání checkpointů.
 - [ ] Zohledňovat skutečné sdílené kvóty poskytovatelů.
-- [ ] Vylepšit circuit breaker a Retry-After.
-- [ ] Rozlišovat chyby modelu, API klíče a poskytovatele.
-- [ ] Přidat celkový časový rozpočet požadavku.
-- [ ] Zabránit nebezpečnému opakování požadavků po zahájení streamu.
+- [x] Vylepšit circuit breaker a Retry-After.
+- [x] Rozlišovat chyby modelu, API klíče a poskytovatele.
+- [x] Přidat celkový časový rozpočet požadavku.
+- [x] Zabránit nebezpečnému opakování požadavků po zahájení streamu.
 - [ ] Vysvětlovat, proč router vybral konkrétní model.
 
 ## v0.6 – Analytics & Quota Intelligence

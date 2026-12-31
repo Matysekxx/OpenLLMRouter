@@ -1,16 +1,20 @@
 // These providers publish separate zero-cost aliases. Never treat a generic
 // model id or a contradictory price as permission to spend an account balance.
-const aliasRules: Record<string, { suffix: string; exact?: string }> = {
-  orcarouter: { suffix: '-free', exact: 'orcarouter/free' },
-  unorouter: { suffix: ':free' },
-  openrouter: { suffix: ':free', exact: 'openrouter/free' },
-  tokenharbor: { suffix: ':free' },
-  mixlayer: { suffix: '-free' },
-  nagaai: { suffix: ':free' },
-  numes: { suffix: ':free' },
-  kilo: { suffix: ':free' },
-  routeway: { suffix: ':free' },
-  bazaarlink: { suffix: ':free', exact: 'auto:free' },
+const aliasRules: Record<string, { suffixes: string[]; exact?: string[] }> = {
+  orcarouter: { suffixes: ['-free'], exact: ['orcarouter/free'] },
+  unorouter: { suffixes: [':free'] },
+  openrouter: { suffixes: [':free'], exact: ['openrouter/free'] },
+  tokenharbor: { suffixes: [':free'] },
+  mixlayer: { suffixes: ['-free'] },
+  nagaai: { suffixes: [':free'] },
+  numes: { suffixes: [':free'] },
+  // Live Kilo catalog uses :free, -free (e.g. upstage/solar-mini-4-5-free),
+  // kilo-auto/free, and openrouter/free.
+  kilo: { suffixes: [':free', '-free'], exact: ['kilo-auto/free', 'openrouter/free'] },
+  routeway: { suffixes: [':free'] },
+  bazaarlink: { suffixes: [':free'], exact: ['auto:free'] },
+  // Live xKiro catalog marks free models with :free (29/148 as of 2026-12-31).
+  xkiro: { suffixes: [':free'] },
 };
 export const freeAliasProviders = Object.keys(aliasRules);
 
@@ -22,9 +26,13 @@ export function acceptsFreeAlias(platform: string, model: {
   id: string; isFree?: boolean; priceNote?: string;
 }): boolean {
   if (model.isFree === false || (model.priceNote !== undefined && model.isFree !== true)) return false;
-  if (!/^[a-zA-Z0-9][a-zA-Z0-9._:/-]*$/.test(model.id)) return false;
+  // Leading `~` is used by OpenRouter/Kilo for floating free aliases (e.g. `~z-ai/glm-latest:free`).
+  if (!/^[~a-zA-Z0-9][a-zA-Z0-9._:/-]*$/.test(model.id)) return false;
   const rule = requiresFreeAlias(platform) ? aliasRules[platform] : undefined;
-  return !!rule && (model.id.endsWith(rule.suffix) || model.id === rule.exact);
+  return !!rule && (
+    rule.suffixes.some(suffix => model.id.endsWith(suffix))
+    || (rule.exact?.includes(model.id) ?? false)
+  );
 }
 
 /**
@@ -72,7 +80,8 @@ export function acceptsVerifiedFreeModel(platform: string, model: { id: string; 
 /** Strip only a known pricing suffix, never a checkpoint, size or quantization. */
 export function freeCheckpointId(platform: string, id: string): string {
   const rule = requiresFreeAlias(platform) ? aliasRules[platform] : undefined;
-  return rule && id.endsWith(rule.suffix) ? id.slice(0, -rule.suffix.length) : id;
+  const suffix = rule?.suffixes.find(s => id.endsWith(s));
+  return suffix ? id.slice(0, -suffix.length) : id;
 }
 
 /** A native vendor's exact model identity, not a fuzzy display-name match. */

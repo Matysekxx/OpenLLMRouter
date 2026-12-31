@@ -53,7 +53,45 @@ import { getKeyQuotaHeadroom, inferQuotaPoolKey } from './provider-quota.js';
 import type { BaseProvider } from '../providers/base.js';
 import type { Platform } from '@openllmrouter/shared/types.js';
 import { effectiveGoogleTarget } from '../lib/google-aliases.js';
+import { acceptsVerifiedFreeModel } from './local-catalog.js';
 import type { Db } from '../db/types.js';
+
+export const STRICT_FREE_ONLY_SETTING = 'strict_free_only';
+
+export function isStrictFreeOnlyEnabled(): boolean {
+  const env = process.env.ROUTER_STRICT_FREE_ONLY?.trim().toLowerCase();
+  if (env === '1' || env === 'true' || env === 'yes' || env === 'on') return true;
+  if (env === '0' || env === 'false' || env === 'no' || env === 'off') return false;
+  const setting = dbGetSetting(STRICT_FREE_ONLY_SETTING)?.trim().toLowerCase();
+  return setting === '1' || setting === 'true' || setting === 'yes' || setting === 'on';
+}
+
+export function setStrictFreeOnlyEnabled(enabled: boolean): void {
+  dbSetSetting(STRICT_FREE_ONLY_SETTING, enabled ? '1' : '0');
+}
+
+function loadCatalogPricingIndex(db: Db): Map<string, string> {
+  const index = new Map<string, string>();
+  const rows = db.prepare(`
+    SELECT k.platform, e.model_id, e.pricing
+    FROM catalog_entries e
+    JOIN api_keys k ON k.id = e.key_id
+    WHERE e.retired = 0
+  `).all() as Array<{ platform: string; model_id: string; pricing: string }>;
+  for (const row of rows) {
+    const key = `${row.platform}\0${row.model_id}`;
+    const prev = index.get(key);
+    // Conservative conflict resolution: any non-verified_free row blocks free-only access.
+    if (!prev || prev === 'verified_free') index.set(key, row.pricing);
+  }
+  return index;
+}
+
+function isModelVerifiedFree(platform: string, modelId: string, pricingIndex: Map<string, string>): boolean {
+  const observed = pricingIndex.get(`${platform}\0${modelId}`);
+  if (observed !== undefined) return observed === 'verified_free';
+  return acceptsVerifiedFreeModel(platform, { id: modelId });
+}
 
 class RouteError extends Error {
   status: number;
@@ -2756,7 +2794,13 @@ function walkChain(estimatedTokens = 1000, skipKeys?: Set<string>, preferredMode
   const servingChain: ChainRow[] = [];
   const marginDeferred: ChainRow[] = [];
   const toolDeferred: ChainRow[] = [];
+  const strictFreeOnly = isStrictFreeOnlyEnabled();
+  const pricingIndex = strictFreeOnly ? loadCatalogPricingIndex(db) : null;
   for (const e of routableChain) {
+    if (strictFreeOnly && pricingIndex && !isModelVerifiedFree(e.platform, e.model_id, pricingIndex)) {
+      diag.push(`${e.platform}/${e.model_id}: skipped (strict free-only mode)`);
+      continue;
+    }
     // Personal interaction only: a sticky choice or preset is not an explicit request.
     // These contributor routes can retain user data. Never infer consent from
     // a bare ID shared with other providers, a group, or a previous selection.
