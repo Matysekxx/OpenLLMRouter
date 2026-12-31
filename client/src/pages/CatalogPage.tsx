@@ -1,3 +1,4 @@
+import { CatalogInventory } from '@/components/catalog-inventory'
 import { useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
@@ -148,13 +149,13 @@ export default function CatalogPage() {
   const refresh = useMutation({
     mutationFn: () => apiFetch<RefreshResult>('/api/models/refresh-free', {
       method: 'POST',
-      body: JSON.stringify(provider !== 'all' && provider !== 'custom' ? { platform: provider } : {}),
+      body: JSON.stringify(provider !== 'all' ? { platform: provider } : {}),
     }),
     onSuccess: result => {
       setUnpricedPlatforms(result.unpricedPlatforms ?? [])
       setNotice(result.platforms === 0
         ? 'No enabled discoverable provider was scanned. Connect a provider first.'
-        : `${result.added} new free routes · ${result.skipped} already active · ${result.platforms} scanned provider${result.platforms === 1 ? '' : 's'}.${(result.disabledStale ?? 0) > 0 ? ` ${result.disabledStale} unavailable/paid routes disabled.` : ''}${result.unpricedSkipped > 0 ? ` ${result.unpricedSkipped} unpriced models need review in Discover models.` : ''}${result.paidSkipped > 0 ? ` ${result.paidSkipped} paid or filtered models skipped.` : ''}${result.failures.length ? ` Failed: ${result.failures.map(f => `${f.platform}: ${f.error}`).join('; ')}` : ''}`)
+        : `${result.added} new free routes · ${result.skipped} already registered · ${result.platforms} scanned provider${result.platforms === 1 ? '' : 's'}.${(result.disabledStale ?? 0) > 0 ? ` ${result.disabledStale} unavailable/paid routes disabled.` : ''}${result.unpricedSkipped > 0 ? ` ${result.unpricedSkipped} unpriced models are shown in Provider inventory.` : ''}${result.paidSkipped > 0 ? ` ${result.paidSkipped} paid or filtered models skipped.` : ''}${result.failures.length ? ` Failed: ${result.failures.map(f => `${f.platform}: ${f.error}`).join('; ')}` : ''}`)
       void queryClient.invalidateQueries()
     },
     onError: error => {
@@ -170,13 +171,14 @@ export default function CatalogPage() {
     () => new Set(directoryEntries.filter(p => p.configured && p.enabledKeyCount > 0 && p.supportsChat !== false).map(p => p.platform)),
     [directoryEntries],
   )
-  // Include every provider present in catalog groups AND every connected chat provider
-  // (even when it has zero registered models yet, e.g. NVIDIA NIM / Token Harbor / Dahl).
+  // Keep the route filter aligned with inventory selections, even for zero routes.
   const providers = useMemo(() => {
     const all = new Set<string>(groups.flatMap(g => g.members.map(m => m.platform)))
-    for (const slug of connectedProviderSlugs) all.add(slug)
+    for (const entry of directoryEntries) all.add(entry.platform)
+    all.add('custom')
+    if (provider !== 'all') all.add(provider)
     return [...all].sort((a, b) => platformDisplayName(a, directoryNames).localeCompare(platformDisplayName(b, directoryNames)))
-  }, [groups, connectedProviderSlugs, directoryNames])
+  }, [groups, directoryEntries, directoryNames, provider])
 
   const connected = groups.filter(g => g.members.some(routeConnected)).length
   const codex = groups.filter(g => g.codexVisible && groupCodexEligible(g)).length
@@ -206,7 +208,7 @@ export default function CatalogPage() {
         <div className="flex flex-wrap gap-2">
           <Button variant="outline" disabled={refresh.isPending} onClick={() => { setNotice(''); setUnpricedPlatforms([]); refresh.mutate() }}>
             <RefreshCw size={16} className={refresh.isPending ? 'animate-spin' : ''} />
-            {refresh.isPending ? 'Refreshing…' : provider !== 'all' && provider !== 'custom' ? `Refresh ${platformDisplayName(provider, directoryNames)}` : 'Refresh free models'}
+            {refresh.isPending ? 'Refreshing…' : provider !== 'all' ? `Refresh ${platformDisplayName(provider, directoryNames)}` : 'Refresh catalog'}
           </Button>
           <Button onClick={() => setImportPlatform(provider === 'all' ? '' : provider)}>
             <Search size={16} />
@@ -224,6 +226,8 @@ export default function CatalogPage() {
         <Stat icon={CircleCheck} label="Connected models" value={query.isPending ? '—' : connected} />
         <Stat icon={Code2} label="Codex eligible" value={query.isPending ? '—' : codex} />
       </div>
+
+      <CatalogInventory key={provider} provider={provider} onProvider={p => { setProvider(p); setPage(0) }} />
 
       <div className="router-panel flex flex-wrap items-center justify-between gap-3 p-4">
         <div className="flex items-center gap-3">
