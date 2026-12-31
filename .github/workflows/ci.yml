@@ -1,51 +1,58 @@
 name: CI
-
 on:
   push:
-    branches: [main]
   pull_request:
-    branches: [main]
+
+permissions:
+  contents: read
 
 jobs:
-  test:
-    name: Test & build (Node ${{ matrix.node-version }})
-    runs-on: ubuntu-24.04
-    strategy:
-      fail-fast: false
-      matrix:
-        # The supported engines range (package.json: >=20.18). 20 is the
-        # CI baseline that has historically caught crashes newer local Node
-        # versions hid; 22 is the LTS most contributors run; 24 is what the
-        # Docker image ships since the Node 20 line reached end of life; 26 is
-        # the active LTS line.
-        node-version: ['20', '22', '24', '26']
+  go:
+    runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
         with:
-          node-version: ${{ matrix.node-version }}
-          cache: 'npm'
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Check migration round trip
-        run: npm run test:migrations
-
-      # COVERAGE makes the server suite collect coverage inside this run rather
-      # than running the whole suite a second time. Only the Node 22 leg sets
-      # it, so the Node 20 leg keeps uninstrumented timings. Reporting only,
-      # there are no thresholds and coverage never fails the build.
-      - name: Run tests
-        env:
-          COVERAGE: ${{ matrix.node-version == '22' && '1' || '' }}
-        run: npm test
-
-      # server + cli only; the client has its own backlog of ESLint violations
-      # and is brought in under a separate change.
-      - name: Lint
-        run: npm run lint
-
-      - name: Build workspaces
-        run: npm run build
+          go-version: '1.24.x'
+          cache: false
+      - name: Format and vet
+        shell: bash
+        run: |
+          test -z "$(gofmt -l cmd internal)"
+          go vet ./...
+      - name: Tests and race detector
+        run: |
+          go test ./...
+          go test -race ./...
+          PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s scripts -p 'test_*.py'
+      - name: Linux amd64 executable
+        run: |
+          mkdir -p dist
+          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o dist/olr-linux-amd64 ./cmd/olr
+          file dist/olr-linux-amd64
+          python3 scripts/smoke_gateway.py --binary dist/olr-linux-amd64
+      - name: Verify vendored script
+        run: sha256sum -c third_party/alpine.sha256
+  docker:
+    runs-on: ubuntu-latest
+    needs: go
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and verify lifecycle
+        shell: bash
+        run: |
+          set -euxo pipefail
+          docker build --platform linux/amd64 -t olr-ci .
+          TOKEN="ci-smoke-only-not-a-real-credential-0123456789"
+          docker run --detach --name olr-smoke --publish 127.0.0.1:18080:8080 -e OLR_TOKEN="$TOKEN" olr-ci
+          trap 'docker logs olr-smoke || true; docker rm -f olr-smoke || true' EXIT
+          for i in $(seq 1 30); do
+            curl --fail --silent http://127.0.0.1:18080/healthz && break
+            sleep 1
+          done
+          curl --fail http://127.0.0.1:18080/healthz
+          curl --fail http://127.0.0.1:18080/dashboard/
+          code=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:18080/v1/models)
+          test "$code" = 401
+          curl --fail -H "Authorization: Bearer $TOKEN" http://127.0.0.1:18080/v1/models
+          docker inspect --format='{{.Config.User}}' olr-smoke | grep -q '^65532:65532$'

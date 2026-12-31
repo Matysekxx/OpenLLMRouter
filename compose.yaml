@@ -1,0 +1,27 @@
+services:
+  olr:
+    build: .
+    image: open-llm-router:local
+    platform: linux/amd64
+    init: true
+    restart: unless-stopped
+    # Publish only to localhost. Use an SSH tunnel or HTTPS reverse proxy for
+    # remote access rather than binding the plaintext service publicly.
+    ports:
+      - "127.0.0.1:8080:8080"
+    env_file:
+      - .env
+    environment:
+      OLR_TOKEN: "${OLR_TOKEN:?Set OLR_TOKEN in .env to a unique long random token}"
+    volumes:
+      - ./config.json:/etc/olr/config.json:ro
+      - state:/var/lib/olr
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=32m
+    cap_drop: ["ALL"]
+    security_opt:
+      - no-new-privileges:true
+
+volumes:
+  state:

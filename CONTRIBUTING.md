@@ -1,117 +1,21 @@
-# Contributing
+# Contributing to Open LLM Router
 
-Contributors are very welcome. OpenLLMRouter is a local-first multi-provider LLM router and gateway. Contributions are welcome across providers, routing, catalog discovery, dashboard UI, and bug fixes.
+Use a feature branch, small commits, and reproducible tests. Do not
+commit credentials, live config, tokens, prompt logs, or provider state.
+Keep Go backend dependencies minimal and preserve third-party licenses.
 
-## Development loop
+Provider changes require evidence from current official model/pricing
+documentation; list-only API access is not proof of free inference or key
+authorization. Test pricing and pagination with local fixtures including
+paid/unknown/expired entries. Unknown capabilities stay unknown unless there
+is explicit evidence. Never bypass provider limits, change account identity
+to gain quota, accept paid fallback, or merge mutable checkpoint aliases.
 
-```bash
-npm install
-npm run dev             # server on :3001, dashboard on :5173, both with HMR
-npm run db:migration:up # apply all the migrations to your local database
-npm test                # bootstrap and hook checks, then server, cli and client tests
-npm run build           # compile server, cli and dashboard
-```
+Run gofmt, go vet, go test and go test -race before PR. Inference tests are
+opt-in, limited to explicitly verified free accounts and synthetic prompts.
+For a bug report, include version/commit, redacted config, request ID, error
+code, and a minimal reproduction without private prompt text or keys.
 
-For a repeatable local setup, run the bootstrap script for your shell. It only
-installs dependencies when `package-lock.json` has changed and creates `.env`
-when it is absent:
-
-```powershell
-.\scripts\dev-bootstrap.ps1
-```
-
-```bash
-./scripts/dev-bootstrap.sh
-```
-
-Every PR should:
-
-- Include a test, and keep the existing suite green (`npm test`).
-- Match the tsconfig and ESLint settings already in the repo.
-- Stay scoped to one change. Smaller PRs get reviewed and merged faster.
-- Avoid adding paid or card-gated services. This catalog only lists tiers that are genuinely free to start using without a credit card.
-
-## Database migrations
-
-Schema changes must use file-per-migration files under
-`server/src/db/migrations/`. Do not edit previously applied migration files.
-
-Control database migrations with ([db/README.md](server/src/db/README.md)):
-
-```bash
-npm run db:migration:create --name=add_embedding_index
-npm run db:migration:up
-npm run db:migration:down
-```
-
-## Translations
-
-The dashboard ships 61 locales. `en.json` is the source of truth and every other file mirrors
-its keys, so run `npm run check:i18n` from `client/` before opening a PR. See
-[docs/TRANSLATION.md](docs/TRANSLATION.md) for the full rules and the settled Chinese
-terminology.
-
-## Commit checklist hook
-
-Optional, and off by default. If you use [Claude Code](https://claude.com/claude-code), the repo
-ships a hook that reads this file and reminds the agent to check its diff against the rules above
-before it runs `git commit` or `git push`. It reminds; it does not block.
-
-See what it would say without enabling anything:
-
-```bash
-node .claude/hooks/contributing-check.mjs --preview
-```
-
-To turn it on, add this to your own `.claude/settings.local.json` — nothing is wired up for you:
-
-```json
-{
-  "hooks": {
-    "PreToolUse": [
-      {
-        "matcher": "Bash",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "node \"${CLAUDE_PROJECT_DIR:-.}/.claude/hooks/contributing-check.mjs\""
-          }
-        ]
-      }
-    ]
-  }
-}
-```
-
-This file is parsed when the hook fires, so editing the rules above changes what the agent is told
-with no regeneration step.
-
-## AI and LLM-assisted contributions
-
-LLM-assisted PRs are welcome. A lot of this codebase is itself built that way, so there is no stigma here. The bar is the same as for any other PR: you are responsible for what you submit.
-
-That means:
-
-- **Understand your own diff.** If a reviewer asks why a line is there, you should be able to answer. Do not open a PR you cannot explain.
-- **Test it for real.** Run the code, not just the prompt. Generated tests that do not actually exercise the change, or that pass against a mock of the wrong shape, are worse than no tests.
-- **Keep it scoped.** Tools love to "helpfully" reformat unrelated files, rename things, or rewrite comments. Strip that out before opening the PR so the diff is only the change you intend.
-- **No invented facts.** Provider rate limits, model ids, and endpoints must be verified against the provider, not recalled by a model. A wrong rate limit in the catalog is a bug that ships to everyone.
-- **Disclose nothing special required.** You do not need to label a PR as AI-assisted. We care about the result, not the keystrokes.
-
-PRs that are clearly unreviewed model output (broad unexplained diffs, fabricated limits, tests that do not run) will be asked for changes or closed.
-
-## Reporting issues
-
-Bug reports are most useful with: your version (or commit), the provider involved, and the exact request and response where you can share them. For verification or routing bugs, the server logs around the failing request help a lot.
-
-## Related community work
-
-Some useful fixes and experiments live in community forks and branches. If you are looking for prior art before starting, these are worth a read:
-
-- `fix-loopback-only` — restrict admin API access to localhost to avoid external exposure.
-- `fix-35-admin-security` — optional `ADMIN_PASSWORD` HMAC auth for remote admin API access.
-- `fix-101-markdown` — Markdown rendering in the Playground UI.
-- `fix-119-atomic-ratelimits` — atomic SQLite `BEGIN IMMEDIATE` transactions to fix rate-limit race conditions.
-- `feature-122-auto-routing` — per-request `smart` / `fast` / `cheap` routing strategies.
-
-If you port one of these into a PR, credit the original author in the PR description so they land in the Contributors list.
+Do not force-push, publish releases automatically, or change main without
+appropriate permission and review. Documentation must distinguish verified
+observations, assumptions, mock tests and real account tests.

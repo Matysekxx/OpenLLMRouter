@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <title>{{.Title}}</title>
+  <link rel="stylesheet" href="/dashboard/assets/style.css">
+  <script defer src="/dashboard/assets/app.js"></script>
+  <script defer src="/dashboard/assets/alpine-csp.min.js"></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="topbar">
+    <div class="brand"><div class="logo" aria-hidden="true">OLR</div><div><h1>{{.Title}}</h1><p>Free-only model gateway</p></div></div>
+    <div class="top-actions">
+      <span class="status-chip" id="connection"><i aria-hidden="true"></i> Locked</span>
+      <button id="disconnect" class="button subtle" type="button" hidden>Lock dashboard</button>
+    </div>
+  </header>
+  <main id="main">
+    <noscript><div class="notice">JavaScript is required for the local administration dashboard. The router API remains available.</div></noscript>
+    <section id="auth" class="auth-panel panel" aria-labelledby="auth-title">
+      <div class="auth-mark" aria-hidden="true">OLR</div>
+      <h2 id="auth-title">Connect to your router</h2>
+      <p>Enter the router access token configured on your server. It stays in this tab's memory and is cleared on reload or lock.</p>
+      <form id="auth-form" autocomplete="off">
+        <label for="token">Router bearer token</label>
+        <input id="token" type="password" placeholder="Enter your token" autocomplete="off" spellcheck="false" required>
+        <span id="auth-error" class="error" role="alert"></span>
+        <button id="connect" class="button primary wide" type="submit">Connect</button>
+      </form>
+      <small>Access the dashboard over localhost, SSH tunnel, or HTTPS. Never send tokens over public plaintext HTTP.</small>
+    </section>
+    <div id="workspace" hidden x-data="navigation">
+      <div class="workspace-header">
+        <nav class="tabs" aria-label="Dashboard sections">
+          <button type="button" class="tab" x-bind:class="overviewClass" x-bind:aria-current="overviewCurrent" x-on:click="goOverview">Overview</button>
+          <button type="button" class="tab" x-bind:class="catalogClass" x-bind:aria-current="catalogCurrent" x-on:click="goCatalog">Model catalog</button>
+          <button type="button" class="tab" x-bind:class="playClass" x-bind:aria-current="playCurrent" x-on:click="goPlay">API playground</button>
+          <button type="button" class="tab" x-bind:class="settingsClass" x-bind:aria-current="settingsCurrent" x-on:click="goSettings">Configuration</button>
+        </nav>
+        <div class="toolbar">
+          <span id="updated" class="muted" aria-live="polite">Not refreshed</span>
+          <button id="refresh" type="button" class="button subtle">Refresh</button>
+          <button id="sync" type="button" class="button primary">Sync catalog</button>
+        </div>
+      </div>
+      <div id="notice" class="notice" role="status" hidden></div>
+      <div id="persistence-warning" class="notice bad" role="alert" hidden></div>
+      <section x-show="overview" class="section" aria-label="Overview">
+        <div class="cards">
+          <article class="metric panel"><span class="eyebrow">Available models</span><strong id="metric-models">—</strong><small>Unique, eligible canonical IDs</small></article>
+          <article class="metric panel"><span class="eyebrow">Verified free offers</span><strong id="metric-offers">—</strong><small>Catalog classification</small></article>
+          <article class="metric panel"><span class="eyebrow">Providers</span><strong id="metric-providers">—</strong><small id="metric-providers-sub">Latest catalog sync</small></article>
+          <article class="metric panel"><span class="eyebrow">Success rate</span><strong id="metric-success">—</strong><small>Recent endpoint attempts</small></article>
+        </div>
+        <section class="panel table-panel">
+          <div class="panel-heading"><div><h2>Providers</h2><p>Discovery status and free catalog coverage. Sync does not prove inference availability.</p></div></div>
+          <div class="table-wrap">
+            <table><thead><tr><th>Provider</th><th>Status</th><th>Offers</th><th>Verified free</th><th>Last success</th><th>Detail</th></tr></thead><tbody id="providers-body"></tbody></table>
+          </div>
+        </section>
+        <section class="panel table-panel">
+          <div class="panel-heading"><div><h2>Recent endpoint attempts</h2><p>Inference observations with request ID, attempt number, and routing reason when reported. Missing metrics are unavailable.</p></div><button id="export" class="button subtle" type="button">Export JSON</button></div>
+          <div class="table-wrap">
+            <table><thead><tr><th>Time / request</th><th>Provider / model</th><th>Outcome</th><th>Duration</th><th>TTFB</th><th>TTFT</th><th>Token/s*</th></tr></thead><tbody id="history-body"></tbody></table>
+          </div>
+          <small class="footnote">*Output tokens divided by full attempt duration, when explicitly reported; not a pure decoding-speed measurement.</small>
+        </section>
+        <section class="panel table-panel">
+          <div class="panel-heading"><div><h2>Routing statistics</h2><p>Recent endpoint health and latency. Score and quota observations are router estimates unless the provider supplies data.</p></div></div>
+          <div class="filters"><div class="field"><label for="stats-scope">Compare</label><select id="stats-scope"><option value="offerings">Endpoints</option><option value="providers">Providers</option><option value="models">Canonical models</option></select></div></div>
+          <div class="table-wrap"><table><thead><tr><th>Endpoint / group</th><th>Attempts</th><th>Success</th><th>p50</th><th>p95</th><th>Detail</th></tr></thead><tbody id="stats-body"></tbody></table></div>
+          <div class="panel-heading quota-heading"><div><h3>Local quota estimates</h3><p>Counts tracked by this router, not actual external quota consumption.</p></div></div>
+          <div class="table-wrap"><table><thead><tr><th>Quota group</th><th>Minute use</th><th>UTC day use</th><th>Cooldown / estimate</th></tr></thead><tbody id="quotas-body"></tbody></table></div>
+          <details class="raw-details"><summary>Raw metrics JSON</summary><pre id="stats-json">No observations</pre></details>
+        </section>
+      </section>
+      <section x-show="catalog" x-cloak class="section panel" aria-label="Model catalog">
+        <div class="panel-heading"><div><h2>Model catalog</h2><p>Providers are grouped by their canonical identity only when the catalog maps them to the same checkpoint.</p></div></div>
+        <div class="filters">
+          <div class="field grow"><label for="search">Search models</label><input id="search" type="search" placeholder="Search canonical ID or endpoint"></div>
+          <div class="field"><label for="tier">Classification</label><select id="tier"><option value="">All tiers</option><option value="eligible">Available model groups</option><option value="verified_free">Verified free</option><option value="freemium">Freemium</option><option value="trial">Trial</option><option value="paid">Paid</option><option value="unknown">Unknown</option></select></div>
+          <div class="field"><label for="provider-filter">Provider</label><select id="provider-filter"><option value="">All providers</option></select></div>
+        </div>
+        <div id="catalog-count" class="count muted" aria-live="polite"></div>
+        <div class="table-wrap"><table class="catalog-table"><thead><tr><th>Canonical model / offer</th><th>Provider</th><th>Tier</th><th>Capabilities</th><th>Evidence / note</th></tr></thead><tbody id="catalog-body"></tbody></table></div>
+        <div class="pagination"><button id="prev" class="button subtle" type="button">Previous</button><span id="page-label" aria-live="polite"></span><button id="next" class="button subtle" type="button">Next</button></div>
+      </section>
+      <section x-show="play" x-cloak class="section panel playground" aria-label="API playground">
+        <div class="panel-heading"><div><h2>Chat playground</h2><p>Test an available free model using one non-streamed Chat Completions request, counted against your provider's quota.</p></div><span class="tag">POST /v1/chat/completions</span></div>
+        <form id="play-form">
+          <label for="play-model">Canonical model</label>
+          <select id="play-model" required disabled><option value="">No model available</option></select>
+          <label for="play-prompt">Prompt</label>
+          <textarea id="play-prompt" rows="5" maxlength="16000" placeholder="What can you help me with?" required></textarea>
+          <label for="play-limit">Maximum output tokens</label>
+          <input type="number" id="play-limit" min="1" max="2048" value="128" required>
+          <div class="play-actions"><button id="send" class="button primary" type="submit" disabled>Send test request</button><button id="abort" class="button subtle" type="button" hidden>Cancel request</button></div>
+        </form>
+        <div class="response"><h3>Response</h3><pre id="play-output" aria-live="polite">No request sent.</pre></div>
+      </section>
+      <section x-show="settings" x-cloak class="section panel" aria-label="Configuration">
+        <div class="panel-heading"><div><h2>Router configuration</h2><p>Provider settings are deliberately file-based. Secrets stay in server environment variables rather than the dashboard or configuration JSON.</p></div><button class="button subtle" id="load-config" type="button">Load configuration</button></div>
+        <pre id="config-json">Read-only; press Load configuration.</pre>
+        <section class="client-section">
+          <h3>Connect an API client</h3>
+          <p>Use an exact model ID from the free catalog and the same bearer token. No credential is included in these snippets.</p>
+          <label for="client-model">Canonical model</label><select id="client-model"><option value="">No model available</option></select>
+          <h4>Codex – <code>~/.codex/config.toml</code></h4>
+          <pre id="codex-config"></pre>
+          <button type="button" class="button subtle" id="copy-codex">Copy Codex configuration</button>
+          <h4>OpenCode – <code>opencode.jsonc</code> (current schema)</h4>
+          <pre id="opencode-config"></pre>
+          <button type="button" class="button subtle" id="copy-opencode">Copy OpenCode configuration</button>
+          <p class="muted">Codex requires a compatible Responses endpoint, tools, and model metadata. A model being listed does not by itself prove Codex compatibility. Run a small test before a longer coding session.</p>
+        </section>
+      </section>
+    </div>
+  </main>
+  <footer>Open LLM Router <span aria-hidden="true">·</span> Locally served dashboard</footer>
+</body>
+</html>

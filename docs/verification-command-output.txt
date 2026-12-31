@@ -1,0 +1,53 @@
+== Go toolchain ==
+go version go1.24.12 linux/amd64
+== Formatting ==
+PASS
+== Vet ==
+PASS
+== Unit/integration tests and coverage ==
+	openllmrouter/cmd/olr		coverage: 0.0% of statements
+ok  	openllmrouter/internal/catalog	0.025s	coverage: 73.6% of statements
+ok  	openllmrouter/internal/core	0.008s	coverage: 62.9% of statements
+ok  	openllmrouter/internal/routing	0.017s	coverage: 86.9% of statements
+ok  	openllmrouter/internal/server	5.112s	coverage: 67.9% of statements
+ok  	openllmrouter/internal/web	0.005s	coverage: 88.1% of statements
+== Race detector ==
+?   	openllmrouter/cmd/olr	[no test files]
+ok  	openllmrouter/internal/catalog	1.048s
+ok  	openllmrouter/internal/core	1.017s
+ok  	openllmrouter/internal/routing	1.042s
+ok  	openllmrouter/internal/server	6.155s
+ok  	openllmrouter/internal/web	1.022s
+== Offline Python tools ==
+...............
+----------------------------------------------------------------------
+Ran 15 tests in 3.195s
+
+OK
+== Vendored frontend ==
+internal/web/assets/alpine-csp.min.js: OK
+== Build AMD64 ==
+dist/olr-linux-amd64: ELF 64-bit LSB executable, x86-64, version 1 (SYSV), statically linked, BuildID[sha1]=bdecbe9ea268bc78be3d64fa79265778b5360c25, stripped
+9105592 dist/olr-linux-amd64
+d108fe5e06c17a2a878d97858194e117a05ab3fb8380a1227909dfe650b80fc0  dist/olr-linux-amd64
+== Config checks ==
+Configuration valid
+Configuration valid
+== Isolated executable smoke ==
+health/dashboard/auth/readiness: PASS
+offering: fixture-model
+inference status: 200 seconds: 0.003
+VmRSS:	   10120 kB
+Threads:	9
+smoke: PASS
+== Live public read-only catalogs ==
+=== RUN   TestPublicCatalogs
+    live_test.go:30: kilo: catalog rows=482 verified-free rows=8 error=""
+    live_test.go:30: openrouter: catalog rows=489 verified-free rows=12 error=""
+    live_test.go:30: orcarouter: catalog rows=220 verified-free rows=2 error=""
+--- PASS: TestPublicCatalogs (3.88s)
+PASS
+ok  	openllmrouter/internal/catalog	3.882s
+== Git status ==
+## main
+ff94c4b2d18f4261a4a2964d1b15d79229ff5d95
