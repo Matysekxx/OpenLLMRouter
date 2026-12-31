@@ -30,11 +30,28 @@ type modelItem struct {
 	SupportedEndpointTypes []string        `json:"supported_endpoint_types"`
 	EndpointCapabilities   []string        `json:"endpoint_capabilities"`
 
-	ID                  string                     `json:"id"`
-	Name                string                     `json:"name"`
-	Model               string                     `json:"model"`
-	ModelID             string                     `json:"model_id"`
-	Slug                string                     `json:"slug"`
+	ID                    string   `json:"id"`
+	Name                  string   `json:"name"`
+	Model                 string   `json:"model"`
+	ModelID               string   `json:"model_id"`
+	Slug                  string   `json:"slug"`
+	Tier                  string   `json:"tier"`
+	AccessTier            string   `json:"access_tier"`
+	AccessTiers           []string `json:"access_tiers"`
+	ModelType             string   `json:"model_type"`
+	Type                  string   `json:"type"`
+	Modality              string   `json:"modality"`
+	SupportsChat          *bool    `json:"supports_chat"`
+	SupportsTools         bool     `json:"supports_tools"`
+	SupportsVision        bool     `json:"supports_vision"`
+	SupportsReasoning     bool     `json:"supports_reasoning"`
+	PricePerMillion       *float64 `json:"pricepermilliontokens"`
+	OutputPricePerMillion *float64 `json:"output_pricepermilliontokens"`
+	CapabilitiesObj       struct {
+		Tools     bool `json:"tools"`
+		Vision    bool `json:"vision"`
+		Reasoning bool `json:"reasoning"`
+	} `json:"capabilities"`
 	ContextLength       int                        `json:"context_length"`
 	ContextWindow       int                        `json:"context_window"`
 	MaxModelLen         int                        `json:"max_model_len"`
@@ -103,7 +120,7 @@ func parseModelPage(body []byte) (modelPage, []modelItem, error) {
 	}
 }
 
-var googleFlashPattern = regexp.MustCompile(`^gemini-(?:\d+(?:\.\d+)?-)?flash(?:-lite)?(?:-(?:preview|latest))?$`)
+var googleFlashPattern = regexp.MustCompile(`^gemini-(?:(?:\d+(?:\.\d+)?|omni(?:-\d+(?:\.\d+)?)?)-)?flash(?:-lite)?(?:-(?:preview|latest|exp|\d{3,4}(?:-\d{2})?))*$`)
 var googleGemmaPattern = regexp.MustCompile(`^gemma-[a-z0-9._-]+$`)
 
 func isGoogleFreeTierChatModel(id string) bool {
@@ -112,6 +129,16 @@ func isGoogleFreeTierChatModel(id string) bool {
 }
 
 func isNonChatModel(id string, item modelItem) bool {
+	if item.SupportsChat != nil && !*item.SupportsChat {
+		return true
+	}
+	for _, kind := range []string{item.ModelType, item.Type, item.Modality} {
+		lk := strings.ToLower(strings.TrimSpace(kind))
+		switch lk {
+		case "image", "audio", "tts", "embedding", "embeddings", "video", "transcription", "stt", "rerank", "moderation":
+			return true
+		}
+	}
 	if len(item.Architecture.OutputModalities) > 0 {
 		hasText := false
 		for _, m := range item.Architecture.OutputModalities {
@@ -139,6 +166,48 @@ func isNonChatModel(id string, item modelItem) bool {
 	return false
 }
 
+func explicitTierStatus(item modelItem) (isFree, isPaid bool) {
+	at := strings.ToLower(strings.TrimSpace(item.AccessTier))
+	if at == "paid" || at == "premium" || at == "pro" {
+		return false, true
+	}
+	tr := strings.ToLower(strings.TrimSpace(item.Tier))
+	if tr == "paid" || tr == "pro" || tr == "premium" || tr == "turbo" {
+		return false, true
+	}
+	if len(item.AccessTiers) > 0 {
+		hasFree := false
+		hasPaid := false
+		for _, a := range item.AccessTiers {
+			la := strings.ToLower(strings.TrimSpace(a))
+			if la == "free" {
+				hasFree = true
+			} else if la == "paid_only" || la == "paid" || la == "premium" || la == "pro" {
+				hasPaid = true
+			}
+		}
+		if hasFree {
+			isFree = true
+		} else if hasPaid {
+			return false, true
+		}
+	}
+	if item.PricePerMillion != nil || item.OutputPricePerMillion != nil {
+		if (item.PricePerMillion != nil && *item.PricePerMillion > 0) ||
+			(item.OutputPricePerMillion != nil && *item.OutputPricePerMillion > 0) {
+			return false, true
+		}
+		if (item.PricePerMillion != nil && *item.PricePerMillion == 0) ||
+			(item.OutputPricePerMillion != nil && *item.OutputPricePerMillion == 0) {
+			isFree = true
+		}
+	}
+	if at == "free" || tr == "free" {
+		isFree = true
+	}
+	return isFree, false
+}
+
 func matchesFreeAlias(p core.ProviderConfig, id string) bool {
 	for _, exact := range p.FreeExact {
 		if id == exact {
@@ -146,7 +215,10 @@ func matchesFreeAlias(p core.ProviderConfig, id string) bool {
 		}
 	}
 	for _, suffix := range p.FreeSuffixes {
-		if suffix != "" && strings.HasSuffix(id, suffix) {
+		if suffix == "" {
+			continue
+		}
+		if strings.HasSuffix(id, suffix) || strings.Contains(id, suffix+"[") {
 			return true
 		}
 	}
@@ -167,39 +239,46 @@ func providerEvidence(p core.ProviderConfig) string {
 
 func classifyFreeMode(p core.ProviderConfig, item modelItem, o *core.Offering, now time.Time) {
 	evidence := providerEvidence(p)
-	// Reject explicit positive pricing on every discovery mode.
-	if len(item.Pricing) > 0 {
-		valid, nonzero := checkPrices(item.Pricing)
-		if nonzero {
-			o.Tier = core.Paid
-			o.Reason = "positive advertised price"
-			return
-		}
-		if !valid && p.Discovery != "free_tier" && p.Discovery != "google" {
-			o.Reason = "ambiguous pricing metadata"
-			return
-		}
-	}
 	if isNonChatModel(item.ID, item) {
 		o.Reason = "non-chat model outside scope of chat router"
 		return
 	}
+
+	isFreeTier, isPaidTier := explicitTierStatus(item)
+	if !p.IgnoreCatalogPricing {
+		if isPaidTier {
+			o.Tier = core.Paid
+			o.Reason = "provider marks model as paid/premium tier"
+			return
+		}
+		if len(item.Pricing) > 0 {
+			valid, nonzero, hasNumeric := checkPricesExt(item.Pricing, false)
+			if nonzero {
+				o.Tier = core.Paid
+				o.Reason = "positive advertised price"
+				return
+			}
+			if !valid && p.Discovery != "free_tier" && p.Discovery != "google" && !matchesFreeAlias(p, item.ID) {
+				o.Reason = "ambiguous pricing metadata"
+				return
+			}
+			if valid && !nonzero && hasNumeric {
+				isFreeTier = true
+			}
+		}
+	}
+
 	switch p.Discovery {
 	case "free_alias":
-		allZero := false
-		if len(item.Pricing) > 0 {
-			valid, nonzero := checkPrices(item.Pricing)
-			allZero = valid && !nonzero
-		}
-		if !matchesFreeAlias(p, item.ID) && !allZero {
+		if !matchesFreeAlias(p, item.ID) && !isFreeTier {
 			o.Reason = "model does not match documented free alias or zero pricing"
 			return
 		}
 		o.Tier = core.VerifiedFree
 		o.Evidence = evidence
 		o.VerifiedAt = now
-		if allZero {
-			o.Reason = "provider reports zero pricing for model"
+		if isFreeTier && !matchesFreeAlias(p, item.ID) {
+			o.Reason = "provider reports free tier / zero pricing for model"
 		} else {
 			o.Reason = "model matches provider's documented free alias rule"
 		}
@@ -345,7 +424,12 @@ func offeringFromRule(p core.ProviderConfig, r core.ModelRule, now time.Time) co
 }
 
 func (item modelItem) capabilities() core.Capabilities {
-	c := core.Capabilities{Context: item.ContextLength}
+	c := core.Capabilities{
+		Context:   item.ContextLength,
+		Tools:     item.SupportsTools || item.CapabilitiesObj.Tools,
+		Vision:    item.SupportsVision || item.CapabilitiesObj.Vision,
+		Reasoning: item.SupportsReasoning || item.CapabilitiesObj.Reasoning,
+	}
 	for _, v := range []int{item.ContextWindow, item.MaxModelLen, item.MaxContextLength, item.CtxLen} {
 		if c.Context <= 0 && v > 0 {
 			c.Context = v
@@ -425,8 +509,10 @@ func validatePricingMode(p core.ProviderConfig) error {
 				return fmt.Errorf("kilo pricing policy requires https://ai-gateway.kilo.ai/api/v1")
 			}
 		case "orcarouter":
-			if host != "api.orcarouter.ai" || strings.TrimRight(base.Path, "/") != "/v1" {
-				return fmt.Errorf("orcarouter pricing policy requires https://api.orcarouter.ai/v1")
+			validOrca := (host == "www.orcarouter.ai" && strings.TrimRight(base.Path, "/") == "/api/v1") ||
+				(host == "api.orcarouter.ai" && strings.TrimRight(base.Path, "/") == "/v1")
+			if !validOrca {
+				return fmt.Errorf("orcarouter pricing policy requires https://www.orcarouter.ai/api/v1")
 			}
 		}
 		if p.ModelsPath != "" && p.ModelsPath != "models" {
@@ -457,7 +543,8 @@ func classifyPublishedPrice(p core.ProviderConfig, item modelItem, o *core.Offer
 	}
 	// All advertised fees must be numeric zero. A price policy never lets an
 	// operator override positive or unknown pricing with a manually free rule.
-	valid, nonzero := checkPrices(item.Pricing)
+	strictAddons := p.Discovery != "orcarouter"
+	valid, nonzero, _ := checkPricesExt(item.Pricing, strictAddons)
 	if nonzero {
 		o.Tier = core.Paid
 		o.Reason = "positive advertised price"
@@ -480,7 +567,7 @@ func classifyPublishedPrice(p core.ProviderConfig, item modelItem, o *core.Offer
 		if item.Pricing["prompt"] == nil || item.Pricing["completion"] == nil || !item.IsFree {
 			return
 		}
-		if strings.HasPrefix(item.ID, "nvidia/") {
+		if !p.NormalizeModels && strings.HasPrefix(item.ID, "nvidia/") {
 			o.Tier = core.Trial
 			o.Reason = "NVIDIA free endpoints are trial-use-only under Kilo documentation"
 			return
@@ -488,24 +575,28 @@ func classifyPublishedPrice(p core.ProviderConfig, item modelItem, o *core.Offer
 		// isFree: true is the provider's own live entitlement field. Anonymous
 		// access cannot spend account credits or invoke a configured BYOK key.
 	case "orcarouter":
-		// Orca returns request price for ordinary free catalog aliases.
-		// Do not admit a zero-priced generic router or paid fallback chain.
-		if item.Pricing["request"] == nil || !strings.HasSuffix(item.ID, "-free") {
-			o.Reason = "not a documented ordinary -free ID with zero request pricing"
+		// Orca returns request/prompt/completion = 0 for ordinary free catalog aliases.
+		if !strings.HasSuffix(item.ID, "-free") {
+			o.Reason = "not a documented ordinary -free ID with zero pricing"
 			return
 		}
-		chat := false
-		for _, c := range item.EndpointCapabilities {
-			if c == "chat_completions" {
-				chat = true
-			}
-			if c == "responses" || c == "openai_responses" {
-				o.Capabilities.Responses = true
-			}
-		}
-		if !chat {
-			o.Reason = "Orca model does not advertise chat completions"
+		if item.Pricing["request"] == nil && (item.Pricing["prompt"] == nil || item.Pricing["completion"] == nil) {
 			return
+		}
+		if len(item.EndpointCapabilities) > 0 || !p.NormalizeModels {
+			chat := false
+			for _, c := range item.EndpointCapabilities {
+				if c == "chat_completions" {
+					chat = true
+				}
+				if c == "responses" || c == "openai_responses" {
+					o.Capabilities.Responses = true
+				}
+			}
+			if !chat {
+				o.Reason = "Orca model does not advertise chat completions"
+				return
+			}
 		}
 	}
 	if len(item.Architecture.OutputModalities) > 0 {
@@ -514,9 +605,11 @@ func classifyPublishedPrice(p core.ProviderConfig, item modelItem, o *core.Offer
 			return
 		}
 	}
-	// Preserve the model in the dashboard but do not route virtual/mutable
-	// routers as pinned checkpoints. No similarity-based alias merging.
-	if isPresent(item.AutoRouting) || isPresent(item.Router) || isPresent(item.AliasTarget) || strings.HasPrefix(item.ID, "~") || item.ID == "openrouter/free" {
+	// Preserve meta-routers in the dashboard, do not route them as pinned checkpoints.
+	// When NormalizeModels is enabled (production auto mode), allow rolling ~*:free aliases.
+	isMetaRouter := item.ID == "openrouter/free" || item.ID == "kilo-auto/free" || item.ID == "orcarouter/free"
+	isRolling := isPresent(item.AutoRouting) || isPresent(item.Router) || isPresent(item.AliasTarget) || (strings.HasPrefix(item.ID, "~") && !p.NormalizeModels)
+	if isMetaRouter || isRolling {
 		o.Reason = "zero-priced virtual or rolling alias; excluded from pinned-checkpoint routing"
 		return
 	}
@@ -556,15 +649,72 @@ func isPresent(raw json.RawMessage) bool {
 	return s != "" && s != "null" && s != "false" && s != "\"\""
 }
 
+var nonPriceKeys = map[string]bool{
+	"currency": true, "currency_unit": true, "unit": true,
+	"billing_mode": true, "type": true, "note": true,
+	"description": true, "coefficient": true, "meters": true,
+	"discount": true,
+}
+
+var optionalAddonKeys = map[string]bool{
+	"web_search": true, "internal_reasoning": true, "audio": true,
+	"image": true, "input_cache_read": true, "input_cache_write": true,
+}
+
+func extractNestedPrice(raw json.RawMessage) (string, bool) {
+	trimmed := strings.TrimSpace(string(raw))
+	if !strings.HasPrefix(trimmed, "{") {
+		return "", false
+	}
+	var obj map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &obj); err != nil {
+		return "", false
+	}
+	for _, field := range []string{"price_per_million_t", "price", "cost", "amount"} {
+		if v, ok := obj[field]; ok {
+			s := strings.TrimSpace(string(v))
+			if strings.HasPrefix(s, "\"") {
+				_ = json.Unmarshal(v, &s)
+			}
+			return s, true
+		}
+	}
+	return "", false
+}
+
 func checkPrices(prices map[string]json.RawMessage) (valid, nonzero bool) {
+	v, nz, _ := checkPricesExt(prices, true)
+	return v, nz
+}
+
+func checkPricesExt(prices map[string]json.RawMessage, strictAddons bool) (valid, nonzero, hasNumeric bool) {
 	valid = true
-	for _, raw := range prices {
+	for key, raw := range prices {
+		lk := strings.ToLower(key)
+		if nonPriceKeys[lk] {
+			continue
+		}
+		if !strictAddons && optionalAddonKeys[lk] {
+			continue
+		}
 		s := strings.TrimSpace(string(raw))
-		if strings.HasPrefix(s, "\"") {
+		if strings.HasPrefix(s, "{") {
+			extracted, ok := extractNestedPrice(raw)
+			if !ok {
+				valid = false
+				continue
+			}
+			s = extracted
+		} else if strings.HasPrefix(s, "\"") {
 			if err := json.Unmarshal(raw, &s); err != nil {
 				valid = false
 				continue
 			}
+		}
+		if s == "-1" {
+			// OrcaRouter uses "-1" for dynamic/unknown meta-router pricing.
+			valid = false
+			continue
 		}
 		// Only JSON decimal/scientific numbers, no rational fractions or NaN.
 		if !decimalPrice(s) {
@@ -576,6 +726,7 @@ func checkPrices(prices map[string]json.RawMessage) (valid, nonzero bool) {
 			valid = false
 			continue
 		}
+		hasNumeric = true
 		if n.Sign() > 0 {
 			nonzero = true
 		}

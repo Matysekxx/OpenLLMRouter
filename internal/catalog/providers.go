@@ -10,23 +10,24 @@ import (
 // BuiltinProvider defines default connection and free-tier discovery metadata
 // for a strictly-free / free-tier LLM/chat provider from FreeLLMAPI.
 type BuiltinProvider struct {
-	ID                  string            `json:"id"`
-	Name                string            `json:"name"`
-	Category            string            `json:"category"` // "major", "aggregator", "keyless", "community"
-	KeyURL              string            `json:"key_url,omitempty"`
-	FreeNote            string            `json:"free_note,omitempty"`
-	BaseURL             string            `json:"base_url"`
-	APIKeyEnv           string            `json:"api_key_env,omitempty"`
-	DefaultAPIKey       string            `json:"default_api_key,omitempty"`
-	Discovery           string            `json:"discovery"` // openrouter, kilo, orcarouter, free_alias, free_tier, google
-	ModelsPath          string            `json:"models_path,omitempty"`
-	Keyless             bool              `json:"keyless,omitempty"`
-	ForceSingleToolCall bool              `json:"force_single_tool_call,omitempty"`
-	ExtraHeaders        map[string]string `json:"extra_headers,omitempty"`
-	FreeSuffixes        []string          `json:"free_suffixes,omitempty"`
-	FreePrefixes        []string          `json:"free_prefixes,omitempty"`
-	FreeExact           []string          `json:"free_exact,omitempty"`
-	Evidence            string            `json:"evidence"`
+	ID                   string            `json:"id"`
+	Name                 string            `json:"name"`
+	Category             string            `json:"category"` // "major", "aggregator", "keyless", "community"
+	KeyURL               string            `json:"key_url,omitempty"`
+	FreeNote             string            `json:"free_note,omitempty"`
+	BaseURL              string            `json:"base_url"`
+	APIKeyEnv            string            `json:"api_key_env,omitempty"`
+	DefaultAPIKey        string            `json:"default_api_key,omitempty"`
+	Discovery            string            `json:"discovery"` // openrouter, kilo, orcarouter, free_alias, free_tier, google
+	ModelsPath           string            `json:"models_path,omitempty"`
+	Keyless              bool              `json:"keyless,omitempty"`
+	IgnoreCatalogPricing bool              `json:"ignore_catalog_pricing,omitempty"`
+	ForceSingleToolCall  bool              `json:"force_single_tool_call,omitempty"`
+	ExtraHeaders         map[string]string `json:"extra_headers,omitempty"`
+	FreeSuffixes         []string          `json:"free_suffixes,omitempty"`
+	FreePrefixes         []string          `json:"free_prefixes,omitempty"`
+	FreeExact            []string          `json:"free_exact,omitempty"`
+	Evidence             string            `json:"evidence"`
 }
 
 // builtinList contains strictly-free / recurring no-card free-tier / free-alias
@@ -180,7 +181,7 @@ var builtinList = []BuiltinProvider{
 		Category:     "aggregator",
 		KeyURL:       "https://www.orcarouter.ai",
 		FreeNote:     "Recurring -free models ($0, no card)",
-		BaseURL:      "https://api.orcarouter.ai/v1",
+		BaseURL:      "https://www.orcarouter.ai/api/v1",
 		APIKeyEnv:    "ORCAROUTER_API_KEY",
 		Discovery:    "orcarouter",
 		FreeSuffixes: []string{"-free"},
@@ -231,13 +232,13 @@ var builtinList = []BuiltinProvider{
 		Name:         "BazaarLink",
 		Category:     "aggregator",
 		KeyURL:       "https://bazaarlink.ai",
-		FreeNote:     "Zero-cost :free & auto:free routes",
+		FreeNote:     "Zero-cost :free, -free & auto:free routes",
 		BaseURL:      "https://bazaarlink.ai/api/v1",
 		APIKeyEnv:    "BAZAARLINK_API_KEY",
 		Discovery:    "free_alias",
-		FreeSuffixes: []string{":free"},
+		FreeSuffixes: []string{":free", "-free"},
 		FreeExact:    []string{"auto:free"},
-		Evidence:     "https://bazaarlink.ai (documented :free and auto:free routes)",
+		Evidence:     "https://bazaarlink.ai (documented :free, -free and auto:free routes)",
 	},
 	{
 		ID:           "tokenharbor",
@@ -339,27 +340,29 @@ var builtinList = []BuiltinProvider{
 		Evidence:     kiloEvidence,
 	},
 	{
-		ID:        "ovh",
-		Name:      "OVH AI Endpoints",
-		Category:  "keyless",
-		KeyURL:    "https://endpoints.ai.cloud.ovh.net",
-		FreeNote:  "No key needed · 2 req/min per IP",
-		BaseURL:   "https://oai.endpoints.kepler.ai.cloud.ovh.net/v1",
-		Discovery: "free_tier",
-		Keyless:   true,
-		Evidence:  "https://endpoints.ai.cloud.ovh.net (anonymous keyless free tier)",
+		ID:                   "ovh",
+		Name:                 "OVH AI Endpoints",
+		Category:             "keyless",
+		KeyURL:               "https://endpoints.ai.cloud.ovh.net",
+		FreeNote:             "No key needed · 2 req/min per IP (all chat models free anon)",
+		BaseURL:              "https://oai.endpoints.kepler.ai.cloud.ovh.net/v1",
+		Discovery:            "free_tier",
+		Keyless:              true,
+		IgnoreCatalogPricing: true,
+		Evidence:             "https://endpoints.ai.cloud.ovh.net (anonymous keyless free tier)",
 	},
 	{
-		ID:            "aihorde",
-		Name:          "AI Horde",
-		Category:      "keyless",
-		KeyURL:        "https://aihorde.net/register",
-		FreeNote:      "Volunteer network · no key needed (slow)",
-		BaseURL:       "https://oai.aihorde.net/v1",
-		DefaultAPIKey: "0000000000",
-		Discovery:     "free_tier",
-		Keyless:       true,
-		Evidence:      "https://aihorde.net (volunteer-operated free inference)",
+		ID:                   "aihorde",
+		Name:                 "AI Horde",
+		Category:             "keyless",
+		KeyURL:               "https://aihorde.net/register",
+		FreeNote:             "Volunteer network · no key needed (slow)",
+		BaseURL:              "https://oai.aihorde.net/v1",
+		DefaultAPIKey:        "0000000000",
+		Discovery:            "free_tier",
+		Keyless:              true,
+		IgnoreCatalogPricing: true,
+		Evidence:             "https://aihorde.net (volunteer-operated free inference)",
 	},
 	{
 		ID:        "llm7",
@@ -368,6 +371,7 @@ var builtinList = []BuiltinProvider{
 		KeyURL:    "https://llm7.io",
 		FreeNote:  "100 req/hr free (anon or free token)",
 		BaseURL:   "https://api.llm7.io/v1",
+		APIKeyEnv: "LLM7_API_KEY",
 		Discovery: "free_tier",
 		Keyless:   true,
 		Evidence:  "https://llm7.io (100 req/hr free tier)",
@@ -390,15 +394,15 @@ var builtinList = []BuiltinProvider{
 	{ID: "powertokens", Name: "PowerTokens", Category: "community", KeyURL: "https://www.powertokens.ai", FreeNote: "Free glm-4.7-flash ($0)", BaseURL: "https://api.powertokens.ai/v1", APIKeyEnv: "POWERTOKENS_API_KEY", Discovery: "free_tier", Evidence: "https://powertokens.ai"},
 	{ID: "anyapi", Name: "AnyAPI", Category: "community", KeyURL: "https://anyapi.ai", FreeNote: "100K tokens/day free, no card", BaseURL: "https://api.anyapi.ai/v1", APIKeyEnv: "ANYAPI_API_KEY", Discovery: "free_tier", Evidence: "https://anyapi.ai/pricing (100K tokens/day free)"},
 	{ID: "bai", Name: "B.AI", Category: "community", KeyURL: "https://api.b.ai", FreeNote: "Promotional 0-credit models", BaseURL: "https://api.b.ai/v1", APIKeyEnv: "BAI_API_KEY", Discovery: "free_tier", Evidence: "https://api.b.ai"},
-	{ID: "freeinference", Name: "FreeInference", Category: "community", KeyURL: "https://freeinference.org", FreeNote: "Free inference API", BaseURL: "https://freeinference.org/v1", APIKeyEnv: "FREEINFERENCE_API_KEY", Discovery: "free_tier", Evidence: "https://freeinference.org"},
-	{ID: "freemodel", Name: "FreeModel", Category: "community", KeyURL: "https://freemodel.in", FreeNote: "Free coding/chat models", BaseURL: "https://freemodel.in/v1", APIKeyEnv: "FREEMODEL_API_KEY", Discovery: "free_tier", Evidence: "https://freemodel.in"},
-	{ID: "electronhub", Name: "ElectronHub", Category: "community", KeyURL: "https://electronhub.ai", FreeNote: "Shared free grant wallet", BaseURL: "https://api.electronhub.ai/v1", APIKeyEnv: "ELECTRONHUB_API_KEY", Discovery: "free_tier", Evidence: "https://electronhub.ai"},
+	{ID: "freeinference", Name: "FreeInference", Category: "community", KeyURL: "https://freeinference.org", FreeNote: "Free inference API", BaseURL: "https://freeinference.org/v1", APIKeyEnv: "FREEINFERENCE_API_KEY", Discovery: "free_tier", IgnoreCatalogPricing: true, Evidence: "https://freeinference.org"},
+	{ID: "freemodel", Name: "FreeModel", Category: "community", KeyURL: "https://freemodel.in", FreeNote: "Free coding/chat models", BaseURL: "https://freemodel.in/v1", APIKeyEnv: "FREEMODEL_API_KEY", Discovery: "free_tier", IgnoreCatalogPricing: true, Evidence: "https://freemodel.in"},
+	{ID: "electronhub", Name: "ElectronHub", Category: "community", KeyURL: "https://electronhub.ai", FreeNote: "40+ :free models (shared free wallet)", BaseURL: "https://api.electronhub.ai/v1", APIKeyEnv: "ELECTRONHUB_API_KEY", Discovery: "free_alias", FreeSuffixes: []string{":free"}, Evidence: "https://electronhub.ai"},
 	{ID: "router9", Name: "Router9", Category: "community", KeyURL: "https://router9.com", FreeNote: "Shared monthly free credits", BaseURL: "https://api.router9.com/v1", APIKeyEnv: "ROUTER9_API_KEY", Discovery: "free_tier", Evidence: "https://router9.com"},
 	{ID: "septor", Name: "Septor Labs", Category: "community", KeyURL: "https://septorlabs.com", FreeNote: "Daily zero-price models", BaseURL: "https://api.septorlabs.com/v1", APIKeyEnv: "SEPTOR_API_KEY", Discovery: "free_tier", Evidence: "https://septorlabs.com"},
 	{ID: "clod", Name: "CLOD", Category: "community", KeyURL: "https://clod.io", FreeNote: "Free tier models", BaseURL: "https://api.clod.io/v1", APIKeyEnv: "CLOD_API_KEY", Discovery: "free_tier", Evidence: "https://clod.io"},
 	{ID: "gonkabroker", Name: "GonkaBroker", Category: "community", KeyURL: "https://gonkabroker.com", FreeNote: "1M shared tokens/month free", BaseURL: "https://proxy.gonkabroker.com/v1", APIKeyEnv: "GONKABROKER_API_KEY", Discovery: "free_tier", Evidence: "https://gonkabroker.com"},
 	{ID: "lucidity", Name: "Lucidity", Category: "community", KeyURL: "https://lucidity.sh", FreeNote: "Free OpenAI-compatible gateway", BaseURL: "https://composite.lucidity.sh/v1", APIKeyEnv: "LUCIDITY_API_KEY", Discovery: "free_tier", Evidence: "https://lucidity.sh"},
-	{ID: "airforce", Name: "Airforce API", Category: "community", KeyURL: "https://api.airforce", FreeNote: "Free gateway tier", BaseURL: "https://api.airforce/v1", APIKeyEnv: "AIRFORCE_API_KEY", Discovery: "free_tier", Evidence: "https://api.airforce"},
+	{ID: "airforce", Name: "Airforce API", Category: "community", KeyURL: "https://api.airforce", FreeNote: "Free tier models (tier=free only; paid_only filtered out)", BaseURL: "https://api.airforce/v1", APIKeyEnv: "AIRFORCE_API_KEY", Discovery: "free_alias", Evidence: "https://api.airforce"},
 	{ID: "dreamprompting", Name: "DreamPrompting", Category: "community", KeyURL: "https://dreamprompting.com", FreeNote: "Free gateway tier", BaseURL: "https://dreamprompting.com/api/v1", APIKeyEnv: "DREAMPROMPTING_API_KEY", Discovery: "free_tier", Evidence: "https://dreamprompting.com"},
 	{ID: "meganova", Name: "MegaNova", Category: "community", KeyURL: "https://meganova.ai", FreeNote: "Daily free credits", BaseURL: "https://api.meganova.ai/v1", APIKeyEnv: "MEGANOVA_API_KEY", Discovery: "free_tier", Evidence: "https://api.meganova.ai"},
 	{ID: "voidai", Name: "VoidAI", Category: "community", KeyURL: "https://voidai.app/dashboard/settings", FreeNote: "Daily free credits (Discord verify)", BaseURL: "https://api.voidai.app/v1", APIKeyEnv: "VOIDAI_API_KEY", Discovery: "free_tier", Evidence: "https://api.voidai.app"},
@@ -498,6 +502,9 @@ func ApplyBuiltinDefaults(p core.ProviderConfig) core.ProviderConfig {
 	}
 	if !p.ForceSingleToolCall && b.ForceSingleToolCall {
 		p.ForceSingleToolCall = true
+	}
+	if !p.IgnoreCatalogPricing && b.IgnoreCatalogPricing {
+		p.IgnoreCatalogPricing = true
 	}
 	if len(b.ExtraHeaders) > 0 && !p.AllowHTTP {
 		merged := maps.Clone(b.ExtraHeaders)

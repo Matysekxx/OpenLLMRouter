@@ -33,23 +33,24 @@ type ModelRule struct {
 }
 
 type ProviderConfig struct {
-	ID                  string            `json:"id"`
-	BaseURL             string            `json:"base_url"`
-	APIKeyEnv           string            `json:"api_key_env,omitempty"`
-	APIKey              string            `json:"-"` // runtime key from UI store; never serialized into config.json
-	DefaultAPIKey       string            `json:"default_api_key,omitempty"`
-	Enabled             bool              `json:"enabled"`
-	AutoEnableWithKey   bool              `json:"auto_enable_with_key,omitempty"`
-	Discovery           string            `json:"discovery"` // auto, openrouter, kilo, orcarouter, free_alias, free_tier, google, generic, manual
-	ModelsPath          string            `json:"models_path,omitempty"`
-	TranslateResponses  bool              `json:"translate_responses,omitempty"`
-	ForceSingleToolCall bool              `json:"force_single_tool_call,omitempty"`
-	NormalizeModels     bool              `json:"normalize_models,omitempty"`
-	ExtraHeaders        map[string]string `json:"extra_headers,omitempty"`
-	FreeSuffixes        []string          `json:"free_suffixes,omitempty"`
-	FreePrefixes        []string          `json:"free_prefixes,omitempty"`
-	FreeExact           []string          `json:"free_exact,omitempty"`
-	UnknownContextLimit int               `json:"unknown_context_limit,omitempty"` // optional conservative local cap; not provider metadata
+	ID                   string            `json:"id"`
+	BaseURL              string            `json:"base_url"`
+	APIKeyEnv            string            `json:"api_key_env,omitempty"`
+	APIKey               string            `json:"-"` // runtime key from UI store; never serialized into config.json
+	DefaultAPIKey        string            `json:"default_api_key,omitempty"`
+	Enabled              bool              `json:"enabled"`
+	AutoEnableWithKey    bool              `json:"auto_enable_with_key,omitempty"`
+	Discovery            string            `json:"discovery"` // auto, openrouter, kilo, orcarouter, free_alias, free_tier, google, generic, manual
+	ModelsPath           string            `json:"models_path,omitempty"`
+	TranslateResponses   bool              `json:"translate_responses,omitempty"`
+	ForceSingleToolCall  bool              `json:"force_single_tool_call,omitempty"`
+	NormalizeModels      bool              `json:"normalize_models,omitempty"`
+	IgnoreCatalogPricing bool              `json:"ignore_catalog_pricing,omitempty"`
+	ExtraHeaders         map[string]string `json:"extra_headers,omitempty"`
+	FreeSuffixes         []string          `json:"free_suffixes,omitempty"`
+	FreePrefixes         []string          `json:"free_prefixes,omitempty"`
+	FreeExact            []string          `json:"free_exact,omitempty"`
+	UnknownContextLimit  int               `json:"unknown_context_limit,omitempty"` // optional conservative local cap; not provider metadata
 	// Only explicit local test installations should set this.
 	AllowHTTP         bool        `json:"allow_http,omitempty"`
 	Rules             []ModelRule `json:"rules,omitempty"`

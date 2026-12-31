@@ -78,7 +78,9 @@ func (c Config) Validate() error {
 					return fmt.Errorf("provider %s OpenRouter pricing adapter requires its official HTTPS API and an API key environment name", p.ID)
 				}
 			case "orcarouter":
-				if u.Scheme != "https" || !strings.EqualFold(u.Hostname(), "api.orcarouter.ai") || u.Port() != "" || strings.TrimRight(u.Path, "/") != "/v1" || p.APIKeyEnv == "" {
+				validOrca := (strings.EqualFold(u.Hostname(), "www.orcarouter.ai") && strings.TrimRight(u.Path, "/") == "/api/v1") ||
+					(strings.EqualFold(u.Hostname(), "api.orcarouter.ai") && strings.TrimRight(u.Path, "/") == "/v1")
+				if u.Scheme != "https" || !validOrca || u.Port() != "" || p.APIKeyEnv == "" {
 					return fmt.Errorf("provider %s OrcaRouter adapter requires its official HTTPS API and an API key environment name", p.ID)
 				}
 			case "kilo":
