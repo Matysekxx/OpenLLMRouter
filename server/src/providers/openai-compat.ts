@@ -869,6 +869,7 @@ export class OpenAICompatProvider extends BaseProvider {
     // own slow-upstream allowance and costs nothing for fast providers.
     return this.fetchWithTimeout(url, {
       method: 'GET',
+      redirect: 'error',
       headers: {
         ...this.authHeader(apiKey),
         ...this.catalogHeaders(apiKey),
@@ -891,13 +892,27 @@ export class OpenAICompatProvider extends BaseProvider {
   /** The raw `${baseUrl}/models` response, body unread. Used by custom-endpoint
    *  model discovery (#488); unlike validateKey it always hits /models, never a
    *  provider-specific validateUrl, because the caller wants the catalog. */
-  fetchModelCatalog(apiKey: string, quotaContext?: QuotaObservationContext): Promise<Response> {
-    // Anthropic pages its catalog; ask for one page that holds all of it.
-    // modelsUrl itself stays bare, since callers strip `/models` off it.
-    const url = isAnthropicEndpoint(this.baseUrl)
-      ? `${this.modelsUrl}?limit=${ANTHROPIC_MODELS_PAGE_LIMIT}`
-      : this.modelsUrl;
-    return this.fetchCatalogEndpoint(url, apiKey, quotaContext);
+  fetchModelCatalog(apiKey: string, quotaContext?: QuotaObservationContext, pageToken?: string): Promise<Response> {
+    const url = new URL(this.modelsUrl);
+    if (isAnthropicEndpoint(this.baseUrl)) url.searchParams.set('limit', String(ANTHROPIC_MODELS_PAGE_LIMIT));
+    if (pageToken) {
+      // Only carry an opaque cursor to the original endpoint, never a next URL.
+      const [field, value] = JSON.parse(pageToken) as [string, string];
+      if (!['after_id','cursor','page_token','pageToken','page'].includes(field)) throw new Error('Invalid page cursor');
+      url.searchParams.set(field, value);
+    }
+    return this.fetchCatalogEndpoint(url.toString(), apiKey, quotaContext);
+  }
+
+  nextModelCatalogPage(payload: unknown): string | undefined {
+    if (!payload || typeof payload !== 'object') return;
+    const p = payload as Record<string, unknown>;
+    for (const [source, field] of [['next_cursor','cursor'],['next_page_token','page_token'],['nextPageToken','pageToken']]) {
+      if (typeof p[source] === 'string' && p[source]) return JSON.stringify([field, p[source]]);
+    }
+    if (p.has_more === true && typeof p.last_id === 'string' && p.last_id) return JSON.stringify(['after_id', p.last_id]);
+    if (Number.isSafeInteger(p.next_page) && Number(p.next_page) > 0) return JSON.stringify(['page', String(p.next_page)]);
+    if (Number.isSafeInteger(p.page) && Number(p.page) < Number(p.total_pages)) return JSON.stringify(['page', String(Number(p.page)+1)]);
   }
 
   async validateKey(apiKey: string, quotaContext?: QuotaObservationContext): Promise<KeyValidationResult> {

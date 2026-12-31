@@ -239,7 +239,6 @@ export class CloudflareProvider extends BaseProvider {
     const { accountId, token } = this.parseKey(apiKey);
     if (!/^[a-f0-9]{32}$/i.test(accountId) || !token.trim()) throw new Error('Cloudflare account ID must be 32 hexadecimal characters and the token must be present.');
     const url = new URL(this.modelsUrl.replace('{account_id}', accountId));
-    url.searchParams.set('task', 'Text Generation');
     url.searchParams.set('per_page', '100');
     url.searchParams.set('page', pageToken ?? '1');
     const res = await this.fetchWithTimeout(url.toString(), { headers: { Authorization: `Bearer ${token}` }, redirect: 'error' }, 15000, { timeoutBounds: 'request' });

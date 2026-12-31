@@ -1,3 +1,4 @@
+import { inventoryPage } from '../services/catalog-inventory.js';
 import { builtinDiscoveryMode, runBuiltinModelDiscovery } from '../services/builtin-model-discovery.js';
 import { hiddenCodexIds, setCodexVisibility } from '../services/codex-visibility.js';
 import { getModelGroups, publicGroupId } from '../services/model-groups.js';
@@ -37,6 +38,17 @@ export const modelsRouter = Router();
 // Catalog controls are global model enablement, independent from per-chain
 // switches. Disabling a row gates every inference route without deleting the
 // operator's chain membership, history, quota settings or priority.
+modelsRouter.get('/inventory', (req, res) => {
+  const filter = z.object({
+    platform: z.string().max(100).optional(), q: z.string().max(256).optional(),
+    pricing: z.enum(['verified_free','trial','freemium','paid','unknown']).optional(),
+    offset: z.coerce.number().int().min(0).max(10000000).default(0),
+    keyId: z.coerce.number().int().positive().optional(),
+  }).safeParse(req.query);
+  if (!filter.success) return res.status(400).json({ error: { message: 'Invalid inventory filter' } });
+  res.json(inventoryPage(getDb(), filter.data));
+});
+
 let refreshInProgress = false;
 modelsRouter.post('/refresh-free', async (req, res) => {
   if (builtinDiscoveryMode() === 'off') { res.status(400).json({ error: { message: 'Built-in discovery is disabled' } }); return; }

@@ -1,3 +1,4 @@
+import * as providerInventory from '../migrations/20261231_000001_provider_inventory.js';
 import type { Db } from '../types.js';
 import * as legacyBaseline from '../migrations/20260101_000000_legacy_baseline.js';
 import * as customProviderModalities from '../migrations/20260627_000001_custom_provider_modalities.js';
@@ -215,4 +216,5 @@ export const DEFAULT_MIGRATIONS: readonly DefaultMigration[] = [
   { filename: ROUTING_TIERS_FILENAME, module: routingTiers },
   { filename: REMOVE_LOGFARE_PROVIDER_FILENAME, module: removeLogfareProvider },
   { filename: REMOVE_ONOMEO_PROVIDER_FILENAME, module: removeOnomeoProvider },
+  { filename: '20261231_000001_provider_inventory.ts', module: providerInventory },
 ];

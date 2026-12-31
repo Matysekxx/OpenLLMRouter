@@ -136,7 +136,6 @@ export class CohereProvider extends BaseProvider {
 
   async fetchModelCatalog(apiKey: string, quotaContext?: QuotaObservationContext, pageToken?: string): Promise<Response> {
     const url = new URL(this.modelsUrl);
-    url.searchParams.set('endpoint', 'chat');
     url.searchParams.set('page_size', '1000');
     if (pageToken) url.searchParams.set('page_token', pageToken);
     const res = await this.fetchWithTimeout(url.toString(), { headers: { Authorization: `Bearer ${apiKey}` }, redirect: 'error' }, 10000, { timeoutBounds: 'request' });

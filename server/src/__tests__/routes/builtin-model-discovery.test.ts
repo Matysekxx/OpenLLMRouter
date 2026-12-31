@@ -130,6 +130,10 @@ describe('built-in provider model discovery routes (#1348)', () => {
     expect(refresh.status).toBe(200);
     expect(refresh.body).toMatchObject({ platforms: 1, added: 2, unpricedSkipped: 0, paidSkipped: 1, nonChatSkipped: 2 });
     expect(getDb().prepare('SELECT enabled, context_window FROM models WHERE platform = ? AND model_id = ?').get('nvidia', id)).toEqual({ enabled: 1, context_window: 1048576 });
+    const inventory = await request(app, 'GET', '/api/models/inventory?platform=nvidia&pricing=paid');
+    expect(inventory.status).toBe(200);
+    expect(inventory.body.models).toContainEqual(expect.objectContaining({ modelId: 'example/paid-chat', reason: 'paid' }));
+    expect(JSON.stringify(inventory.body)).not.toContain('nvapi-test');
     const catalog = await request(app, 'GET', '/api/models/groups');
     expect(catalog.body.groups.flatMap((g: {members:unknown[]}) => g.members)).toEqual(expect.arrayContaining([expect.objectContaining({ platform: 'nvidia', modelId: id, enabled: true })]));
   });

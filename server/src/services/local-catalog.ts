@@ -1,6 +1,12 @@
 // These providers publish separate zero-cost aliases. Never treat a generic
 // model id or a contradictory price as permission to spend an account balance.
-export const freeAliasProviders = ['orcarouter', 'unorouter', 'openrouter', 'tokenharbor'] as const;
+const aliasRules: Record<string, { suffix: string; exact?: string }> = {
+  orcarouter: { suffix: '-free', exact: 'orcarouter/free' },
+  unorouter: { suffix: ':free' },
+  openrouter: { suffix: ':free', exact: 'openrouter/free' },
+  tokenharbor: { suffix: ':free' },
+};
+export const freeAliasProviders = Object.keys(aliasRules);
 
 export function requiresFreeAlias(platform: string): boolean {
   return freeAliasProviders.some(name => name === platform);
@@ -11,9 +17,8 @@ export function acceptsFreeAlias(platform: string, model: {
 }): boolean {
   if (model.isFree === false || (model.priceNote !== undefined && model.isFree !== true)) return false;
   if (!/^[a-zA-Z0-9][a-zA-Z0-9._:/-]*$/.test(model.id)) return false;
-  if (platform === 'orcarouter') return model.id.endsWith('-free') || model.id === 'orcarouter/free';
-  if (platform === 'openrouter') return model.id.endsWith(':free') || model.id === 'openrouter/free';
-  return (platform === 'unorouter' || platform === 'tokenharbor') && model.id.endsWith(':free');
+  const rule = requiresFreeAlias(platform) ? aliasRules[platform] : undefined;
+  return !!rule && (model.id.endsWith(rule.suffix) || model.id === rule.exact);
 }
 
 /**
@@ -58,9 +63,8 @@ export function acceptsVerifiedFreeModel(platform: string, model: { id: string; 
 
 /** Strip only a known pricing suffix, never a checkpoint, size or quantization. */
 export function freeCheckpointId(platform: string, id: string): string {
-  if (platform === 'orcarouter' && id.endsWith('-free')) return id.slice(0, -5);
-  if ((platform === 'openrouter' || platform === 'unorouter' || platform === 'tokenharbor') && id.endsWith(':free')) return id.slice(0, -5);
-  return id;
+  const rule = requiresFreeAlias(platform) ? aliasRules[platform] : undefined;
+  return rule && id.endsWith(rule.suffix) ? id.slice(0, -rule.suffix.length) : id;
 }
 
 /** A native vendor's exact model identity, not a fuzzy display-name match. */

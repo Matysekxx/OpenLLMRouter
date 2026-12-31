@@ -11,11 +11,11 @@ const event = (identity: unknown = model) => ({ id: 'test', object: 'chat.comple
 beforeEach(() => { process.env.ENCRYPTION_KEY = '0'.repeat(64); initDb(':memory:'); });
 afterEach(() => { vi.restoreAllMocks(); getDb().close(); });
 describe('SilvR catalog-only chat', () => {
-  it('registers the adapter and importer without discovery, quota-spending probes or model seeds', async () => {
+  it('registers the adapter and importer with discovery but without quota-spending probes or model seeds', async () => {
     const provider = getProvider('silvr')!; const fetch = vi.spyOn(global, 'fetch');
     expect(provider).toBeInstanceOf(SilvrProvider); expect(provider.supportsKeyValidation).toBe(false);
     await expect(provider.validateKey('test')).rejects.toThrow('first completion'); expect(fetch).not.toHaveBeenCalled();
-    expect(isBuiltinDiscoveryEligible(getDb(), 'silvr')).toBe(false);
+    expect(isBuiltinDiscoveryEligible(getDb(), 'silvr')).toBe(true);
     expect(parseKeysFromFile('SILVR_API_KEY=synthetic', 'keys.env').keys[0]).toMatchObject({ platform: 'silvr', rawKey: 'SILVR_API_KEY=synthetic' });
     expect(inferPoolForPlatform('silvr', model)).toBe('silvr::daily-free');
     expect(inferPoolForPlatform('silvr', 'another')).toBe(inferPoolForPlatform('silvr', model));

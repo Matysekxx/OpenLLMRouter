@@ -97,8 +97,10 @@ describe('built-in model discovery (#1348)', () => {
     else process.env.CUSTOM_MODEL_SYNC_FREE_PATTERNS = ORIGINAL_PATTERNS;
   });
 
-  it('defaults to manual so nothing is registered without the operator picking it', () => {
+  it('defaults to automatic discovery and respects manual mode', () => {
     delete process.env.BUILTIN_MODEL_DISCOVERY;
+    expect(builtinDiscoveryMode()).toBe('auto');
+    process.env.BUILTIN_MODEL_DISCOVERY = 'manual';
     expect(builtinDiscoveryMode()).toBe('manual');
     process.env.BUILTIN_MODEL_DISCOVERY = 'auto';
     expect(builtinDiscoveryMode()).toBe('auto');

@@ -148,7 +148,7 @@ describe('Keys API', () => {
     expect(body.notice).toMatch(/no agnes models/i);
   });
 
-  it('#1327: the no-catalog notice names the provider base URL so the custom-provider workaround is actionable', async () => {
+  it('#1327: the notice points to the built-in discovery action', async () => {
     const db = getDb();
     db.prepare("UPDATE models SET enabled = 0 WHERE platform = 'agnes'").run();
 
@@ -156,9 +156,7 @@ describe('Keys API', () => {
       platform: 'agnes',
       key: 'agnes_test_key_123456',
     });
-    // Agnes is an OpenAI-compat provider: the notice must quote its actual
-    // base URL, which is what the workaround tells the user to paste.
-    expect(body.notice).toMatch(/base URL https:\/\/apihub\.agnes-ai\.com\/v1/);
+    expect(body.notice).toMatch(/Fetch models/);
   });
 
   it('#1327: a non-OpenAI-compat provider gets no bogus custom-provider advice', async () => {
@@ -205,7 +203,7 @@ describe('Keys API', () => {
       });
       expect(body.notice).toMatch(/No agnes models are configured in the local catalog/);
       expect(body.notice).not.toMatch(/Add a Premium license key/);
-      expect(body.notice).toMatch(/base URL https:\/\/apihub\.agnes-ai\.com\/v1/);
+      expect(body.notice).toMatch(/Fetch models/);
     } finally {
       db.prepare("DELETE FROM settings WHERE key = 'catalog_applied_tier'").run();
     }
@@ -574,14 +572,14 @@ describe('Keys API', () => {
   describe('key import', () => {
     it('previews keys from multiple supported files', async () => {
       const { status, body } = await multipartRequest(app, '/api/keys/preview', 'files', [
-        { filename: 'keys.env', content: 'GROQ_API_KEY=gsk_test123\nANTHROPIC_API_KEY=sk-ant-test' },
+        { filename: 'keys.env', content: 'GROQ_API_KEY=gsk_test123\nUNLISTEDVENDOR_API_KEY=sk-unknown-test' },
         { filename: 'more.jsonc', content: '{ // comment\n "MISTRAL_API_KEY": "mist_test456",\n}' },
       ]);
 
       expect(status).toBe(200);
       expect(body.keys).toEqual([
         { keyName: 'GROQ_API_KEY', keyValue: 'gsk_test123', detectedPlatform: 'groq', prefix: 'GROQ_', isDuplicate: false },
-        { keyName: 'ANTHROPIC_API_KEY', keyValue: 'sk-ant-test', detectedPlatform: null, prefix: 'ANTHROPIC_', isDuplicate: false },
+        { keyName: 'UNLISTEDVENDOR_API_KEY', keyValue: 'sk-unknown-test', detectedPlatform: null, prefix: 'UNLISTEDVENDOR_', isDuplicate: false },
         { keyName: 'MISTRAL_API_KEY', keyValue: 'mist_test456', detectedPlatform: 'mistral', prefix: 'MISTRAL_', isDuplicate: false },
       ]);
       expect(body.total).toBe(3);
@@ -628,12 +626,12 @@ describe('Keys API', () => {
 
     it('auto-imports recognized keys from one file and skips unknown providers', async () => {
       const { status, body } = await multipartRequest(app, '/api/keys/import', 'file', [
-        { filename: 'keys.env', content: 'GROQ_API_KEY=gsk_test123\nANTHROPIC_API_KEY=sk-ant-test' },
+        { filename: 'keys.env', content: 'GROQ_API_KEY=gsk_test123\nUNLISTEDVENDOR_API_KEY=sk-unknown-test' },
       ]);
 
       expect(status).toBe(200);
       expect(body.imported).toBe(1);
-      expect(body.skipped).toContain('ANTHROPIC_API_KEY');
+      expect(body.skipped).toContain('UNLISTEDVENDOR_API_KEY');
 
       const { body: keys } = await request(app, 'GET', '/api/keys');
       expect(keys).toHaveLength(1);

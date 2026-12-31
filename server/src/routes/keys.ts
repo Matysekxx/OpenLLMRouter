@@ -343,7 +343,7 @@ function noModelsNotice(platform: string): string | undefined {
     return builtinDiscoveryMode() === 'auto'
       ? `Key saved. Free models are being fetched from ${platform}'s own model list. ` +
         `Use Fetch models on the key to review them or add more.`
-      : `Key saved. Use Fetch models on the key to discover models from ${platform} directly.`;
+      : `Key saved. No ${platform} models are configured in the local catalog. Use Fetch models on the key to discover models from ${platform} directly.`;
   }
   const baseUrl = openAICompatBaseUrl(platform);
   const customRoute = baseUrl
@@ -891,8 +891,6 @@ keysRouter.post('/', async (req: Request, res: Response) => {
     VALUES (?, ?, ?, ?, ?, 'unknown', 1, ?, ?, ?)
   `).run(platform, label ?? '', encrypted, iv, authTag, proxy.encrypted, proxy.iv, proxy.authTag);
 
-  // #1348: fetch the provider's models in the background when the catalog
-  // carries none for it. No-op for every other platform.
   triggerBuiltinModelDiscovery(db, platform, 'key_added');
 
   res.status(201).json({
@@ -1207,11 +1205,8 @@ keysRouter.post('/custom/discover-models', async (req: Request, res: Response) =
 });
 
 // ── Built-in provider discovery (#1348) ─────────────────────────────────────
-// The same Fetch models flow as a custom endpoint, for built-in platforms the
-// catalog carries no models for (see services/builtin-model-discovery.ts for
-// the eligibility rules). The catalog stays authoritative: an ineligible
-// platform is refused, and registered rows are marked source='discovered' so
-// a later catalog adopts or retires them.
+// Fetch through the registered adapter. Explicit registrations remain under
+// operator control even when a later listing omits a model.
 
 interface BuiltinKeyRow {
   id: number;
@@ -1503,6 +1498,7 @@ keysRouter.post('/custom', async (req: Request, res: Response) => {
       return;
     }
     const added = resolveCustomEndpointKey(db, baseUrl, providedKey, label, endpoint.keyId);
+    if (added.created) triggerBuiltinModelDiscovery(db, 'custom', 'key_added');
     if (parsed.data.groupLabel !== undefined) setCustomEndpointGroup(db, added.keyId, normalizeGroupLabel(parsed.data.groupLabel));
     res.status(added.created ? 201 : 200).json({
       success: true,
@@ -1543,6 +1539,7 @@ keysRouter.post('/custom', async (req: Request, res: Response) => {
   const { keyId, storedKey, registered } = registerCustomModels(
     db, baseUrl, providedKey, label, endpoint.keyId ?? undefined, pureChatEntries,
   );
+  if (!endpoint.keyId) triggerBuiltinModelDiscovery(db, 'custom', 'key_added');
   if (parsed.data.groupLabel !== undefined) setCustomEndpointGroup(db, keyId, normalizeGroupLabel(parsed.data.groupLabel));
 
   const mediaRegistered: Array<{ modelDbId: number; model: string; modality: string; created: boolean }> = [];

@@ -1,16 +1,19 @@
+import { catalogFilter } from './catalog-filters.js';
+import { assessProviderUrl } from '../lib/url-guard.js';
+import { inventoryCandidates, recordScan, type Candidate } from './catalog-inventory.js';
 import { specialistTask } from './specialist-text.js';
 import { isToolcallDecision } from '../lib/specialist-ids.js';
 import type { Db } from '../db/types.js';
 import type { Scheduler } from '../lib/scheduler.js';
 import type { Platform } from '@openllmrouter/shared/types.js';
-import { getProvider, getAllProviders } from '../providers/index.js';
+import { getProvider, getAllProviders, resolveProvider } from '../providers/index.js';
 import type { BaseProvider } from '../providers/base.js';
 import { decrypt } from '../lib/crypto.js';
 import { decryptProxyUrl } from '../lib/key-proxy.js';
 import { withKeyProxy } from '../lib/proxy.js';
-import { discoverProviderModels, isModelCatalogSource, type ModelCatalogSource, type DiscoveredModel } from './model-discovery.js';
+import { discoverProviderModels, fetchCatalogEntries, ModelDiscoveryError, isModelCatalogSource, type ModelCatalogSource, type DiscoveredModel } from './model-discovery.js';
 import { acceptsVerifiedFreeModel } from './local-catalog.js';
-import { clearCatalogModelTombstone, isCatalogModelTombstoned } from './model-state.js';
+import { overriddenFieldNames, clearCatalogModelTombstone, isCatalogModelTombstoned } from './model-state.js';
 import { customModelSeed } from './custom-model-seed.js';
 import { ensureModelInProfiles } from './profile-models.js';
 import { customModelSyncFreePatterns, customModelSyncIntervalMs } from './custom-model-sync.js';
@@ -19,16 +22,12 @@ export function builtinDiscoveryPlatforms(): Platform[] {
   return getAllProviders().filter(p => p.platform !== 'custom' && isModelCatalogSource(p) && p.supportsChat !== false).map(p => p.platform);
 }
 
-/** `BUILTIN_MODEL_DISCOVERY`: 'manual' (default) keeps only the dashboard's
- *  Fetch models action, so nothing is registered without the operator picking
- *  it; 'auto' also discovers on key save, after a healthy check and on the
- *  custom-model sync cadence; 'off' disables both. Manual is the default
- *  so existing installations opt in before polling and registering new routes.
- *  Auto discovery accepts only explicit zero prices or trusted free aliases. */
+/** Auto scans configured keys. Manual requires a dashboard refresh. */
 export type BuiltinDiscoveryMode = 'auto' | 'manual' | 'off';
 
 export function builtinDiscoveryMode(): BuiltinDiscoveryMode {
   const raw = process.env.BUILTIN_MODEL_DISCOVERY?.trim().toLowerCase();
+  if (!raw) return 'auto';
   if (raw === 'auto' || raw === 'off') return raw;
   if (raw === '0' || raw === 'false' || raw === 'disabled') return 'off';
   return 'manual';
@@ -70,6 +69,7 @@ export function ineligibleMessage(platform: string, reason: IneligibleReason | u
 interface KeyRow {
   id: number;
   platform: string;
+  base_url?: string | null;
   encrypted_key: string;
   iv: string;
   auth_tag: string;
@@ -145,6 +145,7 @@ export function registerDiscoveredModels(
       ON CONFLICT(platform, model_id, endpoint_scope) DO NOTHING
     `);
     const selectId = db.prepare("SELECT id FROM models WHERE platform = ? AND model_id = ? AND endpoint_scope = ''");
+    const markAuto = db.prepare('INSERT OR IGNORE INTO catalog_auto_routes(model_db_id) VALUES (?)');
     const inChain = db.prepare('SELECT 1 FROM fallback_config WHERE model_db_id = ?');
     const maxPriority = db.prepare('SELECT COALESCE(MAX(priority), 0) AS m FROM fallback_config');
     const addToChain = db.prepare('INSERT INTO fallback_config (model_db_id, priority, enabled) VALUES (?, ?, 1)');
@@ -173,6 +174,7 @@ export function registerDiscoveredModels(
         source: 'discovered',
       });
       const row = selectId.get(platform, entry.modelId) as { id: number };
+      if (!options.explicit) markAuto.run(row.id);
       if (!inChain.get(row.id)) {
         addToChain.run(row.id, (maxPriority.get() as { m: number }).m + 1);
       }
@@ -181,12 +183,6 @@ export function registerDiscoveredModels(
     }
     return result;
   })();
-}
-
-/** Glob match where `*` matches any run of chars (incl. empty). */
-function patternMatches(pattern: string, id: string): boolean {
-  const escaped = pattern.split('*').map(seg => seg.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
-  return new RegExp(`^${escaped.join('.*')}$`).test(id);
 }
 
 /** Non-chat specialist/guard/classifier/translation models returned by some
@@ -207,7 +203,7 @@ export function isNonChatSpecialistModel(id: string): boolean {
  *  - CUSTOM_MODEL_SYNC_FREE_PATTERNS, when set, applies here too (#746).
  */
 export function autoRegistrable(models: DiscoveredModel[], platform?: string): { accepted: DiscoveredModel[]; nonChat: number; paid: number } {
-  const freePatterns = customModelSyncFreePatterns();
+  const allowedByFilter = catalogFilter(platform ?? '', customModelSyncFreePatterns());
   const accepted: DiscoveredModel[] = [];
   let nonChat = 0;
   let paid = 0;
@@ -215,7 +211,7 @@ export function autoRegistrable(models: DiscoveredModel[], platform?: string): {
     if (model.kind !== undefined || specialistTask(model.id, platform) || isToolcallDecision(platform, model.id) || isNonChatSpecialistModel(model.id)) { nonChat += 1; continue; }
     const allowed = platform ? acceptsVerifiedFreeModel(platform, model) : model.isFree === true;
     if (!allowed) { paid += 1; continue; }
-    if (freePatterns.length > 0 && !freePatterns.some(p => patternMatches(p, model.id))) { paid += 1; continue; }
+    if (!allowedByFilter(model.id)) { paid += 1; continue; }
     accepted.push(model);
   }
   return { accepted, nonChat, paid };
@@ -236,88 +232,126 @@ export interface BuiltinDiscoveryResult {
 
 function usableKeys(db: Db, platform: string): KeyRow[] {
   return db.prepare(`
-    SELECT id, platform, encrypted_key, iv, auth_tag, proxy_encrypted, proxy_iv, proxy_auth_tag
+    SELECT id, platform, base_url, encrypted_key, iv, auth_tag, proxy_encrypted, proxy_iv, proxy_auth_tag
       FROM api_keys
      WHERE platform = ? AND enabled = 1 AND status != 'invalid'
      ORDER BY CASE status WHEN 'healthy' THEN 0 ELSE 1 END, id
   `).all(platform) as KeyRow[];
 }
 
-/**
- * One automatic discovery pass over every eligible platform that has a usable
- * key (or just `only`, when given). ADD-ONLY, like the custom-model sync: a
- * model that vanishes upstream is left for the health and retirement paths.
- */
-export async function runBuiltinModelDiscovery(db: Db, only?: string, manualRefresh = false): Promise<BuiltinDiscoveryResult> {
-  const result: BuiltinDiscoveryResult = {
-    platforms: 0, added: 0, skipped: 0, tombstoned: 0, disabledStale: 0, nonChatSkipped: 0, paidSkipped: 0, unpricedSkipped: 0, unpricedPlatforms: [], failures: [],
-  };
-  if (builtinDiscoveryMode() === 'off' || (!manualRefresh && builtinDiscoveryMode() !== 'auto')) return result;
-
-  const platforms = only ? [only] : builtinDiscoveryPlatforms();
-  for (const platform of platforms) {
-    const eligibility = builtinDiscoveryEligibility(db, platform);
-    if (!eligibility.eligible || !eligibility.provider) continue;
-    const keys = usableKeys(db, platform);
-    if (keys.length === 0) continue;
-    result.platforms += 1;
+async function scanPlatform(db: Db, platform: string, result: BuiltinDiscoveryResult) {
+  const keys = usableKeys(db, platform);
+  if (!keys.length) return;
+  const adapter = getProvider(platform as Platform);
+  if (platform !== 'custom' && !isModelCatalogSource(adapter)) return;
+  result.platforms++;
+  const live = new Map<string, Candidate>();
+  const blocked = new Set<string>();
+  let complete = true;
+  const chat = platform !== 'custom' && adapter?.supportsChat !== false;
+  for (const key of keys) {
     try {
-      const rejected = new Set<string>();
-      // Include unpriced candidates for reporting, but never register them in
-      // an automatic pass. The operator can review and confirm the free plan.
-      const discovered = await discoverBuiltinModels(eligibility.provider, keys[0]!, undefined, true, id => rejected.add(id));
-      if (!isBuiltinDiscoveryEligible(db, platform)) continue;
-      // A fresh explicit nonzero/unreadable price is stronger than an old
-      // free discovery. Preserve user/catalog rows, chain membership and stats;
-      // never automatically turn the disabled row back on.
-      const disable = db.prepare("UPDATE models SET enabled = 0 WHERE platform = ? AND model_id = ? AND source = 'discovered'");
-      db.transaction(() => { for (const id of rejected) disable.run(platform, id); })();
-      const { accepted, nonChat, paid } = autoRegistrable(discovered, platform);
-      result.nonChatSkipped += nonChat;
-      const unpriced = discovered.filter(m => m.freeEvidence === 'unverified' && !m.kind && !specialistTask(m.id, platform) && !isToolcallDecision(platform, m.id) && !isNonChatSpecialistModel(m.id)).length;
-      result.unpricedSkipped += unpriced;
-      if (unpriced > 0) result.unpricedPlatforms.push(platform);
-      result.paidSkipped += paid + rejected.size - unpriced;
-      const registered = registerDiscoveredModels(
-        db,
-        platform,
-        accepted.map(m => ({ modelId: m.id, contextWindow: m.contextWindow, vision: m.vision, tools: m.tools })),
-        { explicit: false },
-      );
-      // On manual refresh with a valid non-empty live free list, disable stale
-      // catalog/discovered rows that are no longer in the provider's live free
-      // roster (never touching user-created rows) and backfill missing context.
-      if (manualRefresh && accepted.length > 0) {
-        const liveIds = new Set(accepted.map(m => m.id));
-        const liveCtx = new Map(accepted.filter(m => m.contextWindow && m.contextWindow > 0).map(m => [m.id, m.contextWindow!]));
-        const existingRows = db.prepare(
-          "SELECT id, model_id, enabled, context_window FROM models WHERE platform = ? AND endpoint_scope = '' AND source IN ('catalog', 'discovered')",
-        ).all(platform) as Array<{ id: number; model_id: string; enabled: number; context_window: number | null }>;
-        const disableRow = db.prepare('UPDATE models SET enabled = 0 WHERE id = ?');
-        const setCtx = db.prepare('UPDATE models SET context_window = ? WHERE id = ? AND context_window IS NULL');
-        db.transaction(() => {
-          for (const row of existingRows) {
-            if (row.enabled === 1 && !liveIds.has(row.model_id)) {
-              disableRow.run(row.id);
-              result.disabledStale += 1;
-            } else if (row.context_window == null && liveCtx.has(row.model_id)) {
-              setCtx.run(liveCtx.get(row.model_id)!, row.id);
-            }
-          }
-        })();
+      if (platform === 'custom' && (!key.base_url || !(await assessProviderUrl(key.base_url)).allowed))
+        throw new Error('Rejected endpoint');
+      const provider = resolveProvider(platform as Platform, key.base_url);
+      if (!isModelCatalogSource(provider)) throw new Error('No catalog adapter');
+      const secret = decrypt(key.encrypted_key, key.iv, key.auth_tag);
+      const entries = await withKeyProxy(decryptProxyUrl(key), () => fetchCatalogEntries(provider, secret, platform, platform));
+      const rows = inventoryCandidates(platform, entries);
+      if (!db.prepare('SELECT 1 FROM api_keys WHERE id=? AND enabled=1 AND iv=? AND status != ?').get(key.id, key.iv, 'invalid')) {
+        complete = false;
+        continue;
       }
-      result.added += registered.created.length;
-      result.skipped += registered.existing.length;
-      result.tombstoned += registered.tombstoned.length;
-      if (registered.created.length > 0) {
-        console.log(`[builtin-model-discovery] ${platform}: registered ${registered.created.length} discovered model(s)`);
+      const accepted = new Set(autoRegistrable(rows.filter(r => !r.reason), platform).accepted.map(m => m.id));
+      for (const row of rows) {
+        if (!row.reason && !chat) row.reason = platform === 'custom' ? 'custom_endpoint' : 'non_chat';
+        if (!row.reason && !accepted.has(row.id)) row.reason = (specialistTask(row.id, platform) || isToolcallDecision(platform, row.id) || isNonChatSpecialistModel(row.id)) ? 'non_chat' : 'filtered';
+        if (!row.reason && isCatalogModelTombstoned(db, 'chat', platform, row.id)) row.reason = 'removed_by_user';
+        if (!row.reason) live.set(row.id, row);
+        else {
+          blocked.add(row.id);
+          if (row.reason === 'removed_by_user') result.tombstoned++;
+          else if (row.kind || row.reason === 'non_chat' || row.reason === 'unsupported_task') result.nonChatSkipped++;
+          else if (row.pricing === 'unknown') {
+            result.unpricedSkipped++;
+            if (!result.unpricedPlatforms.includes(platform)) result.unpricedPlatforms.push(platform);
+          } else result.paidSkipped++;
+        }
       }
-    } catch (err: any) {
-      const message = err?.message ?? String(err);
+      recordScan(db, key.id, rows, null);
+    } catch (error) {
+      complete = false;
+      const message = error instanceof ModelDiscoveryError && error.status === 401
+        ? 'Provider rejected the key' : 'Catalog unavailable or incomplete';
+      if (db.prepare('SELECT 1 FROM api_keys WHERE id=?').get(key.id)) recordScan(db, key.id, null, message);
       result.failures.push({ platform, error: message });
-      console.error(`[builtin-model-discovery] ${platform}: ${message}`);
     }
   }
+  if (!chat) return;
+  for (const id of blocked) live.delete(id);
+  db.transaction(() => {
+    const registered = registerDiscoveredModels(db, platform, Array.from(live.values(), m => ({
+      modelId: m.id, contextWindow: m.contextWindow, vision: m.vision, tools: m.tools,
+    })), { explicit: false });
+    result.added += registered.created.length;
+    result.skipped += registered.existing.length;
+    const existing = db.prepare(`SELECT m.id,m.model_id,m.enabled,o.overrides_json FROM models m
+      JOIN catalog_auto_routes a ON a.model_db_id=m.id
+      LEFT JOIN model_overrides o ON o.platform=m.platform AND o.model_id=m.model_id
+      WHERE m.platform=? AND m.source='discovered' AND m.endpoint_scope=''`).all(platform) as
+      Array<{ id: number; model_id: string; enabled: number; overrides_json: string | null }>;
+    const disable = db.prepare('UPDATE models SET enabled=0 WHERE id=?');
+    const update = db.prepare(`UPDATE models SET context_window=COALESCE(?,context_window),
+      supports_tools=COALESCE(?,supports_tools),supports_vision=COALESCE(?,supports_vision) WHERE id=?`);
+    for (const row of existing) {
+      const current = live.get(row.model_id);
+      if (!current) {
+        if (row.enabled && (complete || blocked.has(row.model_id))) {
+          disable.run(row.id);
+          result.disabledStale++;
+        }
+        continue;
+      }
+      const overrides = overriddenFieldNames(row.overrides_json);
+      update.run(overrides.includes('contextWindow') ? null : current.contextWindow ?? null,
+        overrides.includes('supportsTools') || current.tools == null ? null : +current.tools,
+        overrides.includes('supportsVision') || current.vision == null ? null : +current.vision, row.id);
+    }
+  })();
+}
+
+const scanning = new WeakMap<Db, Map<string, Promise<BuiltinDiscoveryResult>>>();
+
+function emptyResult(): BuiltinDiscoveryResult {
+  return { platforms: 0, added: 0, skipped: 0, tombstoned: 0, disabledStale: 0, nonChatSkipped: 0,
+    paidSkipped: 0, unpricedSkipped: 0, unpricedPlatforms: [], failures: [] };
+}
+
+export async function runBuiltinModelDiscovery(db: Db, only?: string, manualRefresh = false): Promise<BuiltinDiscoveryResult> {
+  const result = emptyResult();
+  if (builtinDiscoveryMode() === 'off' || (!manualRefresh && builtinDiscoveryMode() !== 'auto')) return result;
+  const queue = only ? [only] : getAllProviders().map(p => String(p.platform));
+  const pending = scanning.get(db) ?? new Map<string, Promise<BuiltinDiscoveryResult>>();
+  scanning.set(db, pending);
+  async function worker() {
+    while (queue.length) {
+      const platform = queue.shift()!;
+      let task = pending.get(platform);
+      if (!task) {
+        const part = emptyResult();
+        task = scanPlatform(db, platform, part).then(() => part)
+          .catch(() => { part.failures.push({ platform, error: 'Catalog synchronization failed' }); return part; })
+          .finally(() => pending.delete(platform));
+        pending.set(platform, task);
+      }
+      const part = await task;
+      for (const field of ['platforms','added','skipped','tombstoned','disabledStale','nonChatSkipped','paidSkipped','unpricedSkipped'] as const)
+        result[field] += part[field];
+      result.unpricedPlatforms.push(...part.unpricedPlatforms);
+      result.failures.push(...part.failures);
+    }
+  }
+  await Promise.all(Array.from({ length: 4 }, worker));
   return result;
 }
 
@@ -335,7 +369,7 @@ export function triggerBuiltinModelDiscovery(
   reason: 'key_added' | 'healthy',
 ): Promise<BuiltinDiscoveryResult> | null {
   if (builtinDiscoveryMode() !== 'auto') return null;
-  if (!isBuiltinDiscoveryEligible(db, platform)) return null;
+  if (platform !== 'custom' && !isModelCatalogSource(getProvider(platform as Platform))) return null;
   const pending = inFlight.get(platform);
   if (pending) return pending;
   if (reason === 'healthy') {

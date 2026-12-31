@@ -12,10 +12,10 @@ import { isBuiltinDiscoveryEligible } from '../../services/builtin-model-discove
 beforeEach(()=>{process.env.ENCRYPTION_KEY='0'.repeat(64);initDb(':memory:');});
 afterEach(()=>{vi.restoreAllMocks();getDb().close();});
 describe('renewing BYOK gateways',()=>{
-  it('does not seed, discover, or confuse their quota pools',()=>{
+  it('supports discovery without seeding or confusing quota pools',()=>{
     for(const p of ['meganova','voidai','munito','kado'] as const){
       expect(getProvider(p)).toBeInstanceOf(DailyGateway);
-      expect(isBuiltinDiscoveryEligible(getDb(),p)).toBe(false);
+      expect(isBuiltinDiscoveryEligible(getDb(),p)).toBe(true);
       for(const table of ['models','embedding_models','media_models'])
         expect(getDb().prepare('SELECT id FROM '+table+' WHERE platform=?').all(p)).toEqual([]);
     }

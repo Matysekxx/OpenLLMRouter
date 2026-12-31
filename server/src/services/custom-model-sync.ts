@@ -106,7 +106,7 @@ export async function runCustomModelSync(db: Db): Promise<CustomModelSyncResult>
         // Free-only policy (#746): when FREE_PATTERNS is configured, a model
         // that matches none of the known-free patterns is presumably paid and
         // is skipped rather than silently registered.
-        if (freePatterns.length > 0 && !freePatterns.some(p => patternMatches(p, model.id))) {
+        if (model.isFree === false || (freePatterns.length > 0 && !freePatterns.some(p => patternMatches(p, model.id)))) {
           result.paidSkipped += 1;
           continue;
         }
@@ -141,6 +141,7 @@ export async function runCustomModelSync(db: Db): Promise<CustomModelSyncResult>
  *  interval is configured to 0 (disabled). */
 export function startCustomModelSync(db: Db, scheduler: Scheduler): (() => void) | null {
   const intervalMs = customModelSyncIntervalMs();
-  if (intervalMs <= 0) return null;
+  // The inventory scans custom endpoints separately, without registering unpriced routes.
+  if (intervalMs <= 0 || process.env.CUSTOM_MODEL_AUTO_REGISTER !== 'true') return null;
   return scheduler.every(intervalMs, () => { void runCustomModelSync(db); }, { name: 'custom-model-sync' });
 }

@@ -25,10 +25,10 @@ beforeEach(() => { process.env.ENCRYPTION_KEY = '0'.repeat(64); initDb(':memory:
 afterEach(() => { vi.restoreAllMocks(); getDb().close(); });
 
 describe('KiosAPI free routes', () => {
-  it('registers without seeding or discovery and imports named keys', () => {
+  it('supports discovery without seeding and imports named keys', () => {
     expect(getProvider('kiosapi')).toBeInstanceOf(KiosAPIProvider);
     expect(getDb().prepare("SELECT COUNT(*) n FROM models WHERE platform='kiosapi'").get()).toEqual({ n: 0 });
-    expect(isBuiltinDiscoveryEligible(getDb(), 'kiosapi')).toBe(false);
+    expect(isBuiltinDiscoveryEligible(getDb(), 'kiosapi')).toBe(true);
     expect(detectPlatform('KIOSAPI_')).toBe('kiosapi');
   });
   it('does not burn quota or mistake the public roster for credential validation', async () => {

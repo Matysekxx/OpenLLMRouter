@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { ChatCompletionChunk, ChatCompletionResponse, ChatMessage } from '@openllmrouter/shared/types.js';
 import { BaseProvider, providerHttpError, type CompletionOptions } from './base.js';
 
-// Wire IDs only. No route is discovered or enabled without the signed catalog.
+// Pinned wire IDs. Inventory visibility does not enable these routes.
 const pinned: Record<string,string> = {
   "gpt-6.2-sol": "infron:openai/gpt-6.2-sol",
   "kimi-k3.1-pro": "infron:moonshotai/kimi-k3.1-pro",
@@ -155,6 +155,7 @@ const chatTimeoutMs=(opts?:CompletionOptions)=>opts?.timeoutMs??90000;
 export class PuterProvider extends BaseProvider {
   readonly platform='puter' as const;
   readonly name='Puter';
+  readonly localModelIds = Object.keys(pinned);
   async validateKey(key:string) {
     if(!key.trim())return false;
     const r=await this.fetchWithTimeout(origin+'/metering/usage',{headers:{Authorization:'Bearer '+key},redirect:'error'},15000,{timeoutBounds:'request'});

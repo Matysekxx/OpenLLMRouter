@@ -189,6 +189,7 @@ describe('migration round trip', () => {
         ROUTING_TIERS_FILENAME,
         REMOVE_LOGFARE_PROVIDER_FILENAME,
         REMOVE_ONOMEO_PROVIDER_FILENAME,
+        '20261231_000001_provider_inventory.ts',
       ]);
     } finally {
       db.close?.();

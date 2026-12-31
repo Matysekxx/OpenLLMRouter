@@ -7,7 +7,8 @@ export default defineConfig({
     // The Cloudflare neuron meter asks Cloudflare's analytics API for the
     // account's own count in the background; that call would land in every
     // test's fetch mock. Its own tests switch it back on.
-    env: { CLOUDFLARE_NEURON_ANALYTICS: '0' },
+    // Discovery tests opt into automatic polling with mocked upstreams.
+    env: { CLOUDFLARE_NEURON_ANALYTICS: '0', BUILTIN_MODEL_DISCOVERY: 'manual' },
     include: ['src/__tests__/**/*.test.ts'],
     coverage: {
       enabled: process.env.COVERAGE === '1',

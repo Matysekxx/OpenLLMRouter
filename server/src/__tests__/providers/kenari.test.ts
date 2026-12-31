@@ -19,10 +19,10 @@ beforeEach(() => { process.env.ENCRYPTION_KEY = '0'.repeat(64); initDb(':memory:
 afterEach(() => { vi.restoreAllMocks(); getDb().close(); });
 
 describe('Kenari provider', () => {
-  it('is registered without bundled models or free-tier discovery bypass', () => {
+  it('supports discovery without bundled models', () => {
     expect(getProvider('kenari')).toBeInstanceOf(KenariProvider);
     expect(getDb().prepare("SELECT COUNT(*) n FROM models WHERE platform='kenari'").get()).toEqual({ n: 0 });
-    expect(isBuiltinDiscoveryEligible(getDb(), 'kenari')).toBe(false);
+    expect(isBuiltinDiscoveryEligible(getDb(), 'kenari')).toBe(true);
   });
   it('validates a zero balance through the authenticated account endpoint, not public models', async () => {
     const fetch = vi.spyOn(global, 'fetch').mockResolvedValue(json({ object: 'account.balance', available_micro_idr: 0 }));

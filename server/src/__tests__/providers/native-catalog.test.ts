@@ -42,13 +42,13 @@ describe('native built-in catalog adapters', () => {
     expect(models.map(m => m.id).sort()).toEqual(['gemini-test', 'gemma-test']);
   });
 
-  it('requests the Cohere chat roster, not embeddings', async () => {
+  it('requests the full Cohere roster and filters the chat picker locally', async () => {
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
       const url = new URL(String(input));
       expect(url.origin + url.pathname).toBe('https://api.cohere.com/v1/models');
-      expect(url.searchParams.get('endpoint')).toBe('chat');
+      expect(url.searchParams.has('endpoint')).toBe(false);
       expect(new Headers(init?.headers).get('authorization')).toBe(`Bearer ${fakeKey}`);
-      return Response.json({ models: [{ name: 'command-test', endpoints: ['chat'], context_length: 4096 }] });
+      return Response.json({ models: [{ name: 'command-test', endpoints: ['chat'], context_length: 4096 }, {name:'embed-test',endpoints:['embed']}] });
     });
     expect(await discoverProviderModels(catalogProvider('cohere'), fakeKey, 'Cohere', 'cohere', true)).toEqual([
       expect.objectContaining({ id: 'command-test', contextWindow: 4096 }),
@@ -59,7 +59,7 @@ describe('native built-in catalog adapters', () => {
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
       const url = new URL(String(input));
       expect(url.origin + url.pathname).toBe(`https://api.cloudflare.com/client/v4/accounts/${account}/ai/models/search`);
-      expect(url.searchParams.get('task')).toBe('Text Generation');
+      expect(url.searchParams.has('task')).toBe(false);
       expect(new Headers(init?.headers).get('authorization')).toBe(`Bearer ${fakeKey}`);
       return Response.json({ success: true, result: [{ name: '@cf/vendor/test', task: { name: 'Text Generation' } }], result_info: { total_pages: 1 } });
     });
