@@ -7,7 +7,8 @@
 - [ ] Zachovat autentizaci, šifrování a bezpečnostní mechanismy.
 - [ ] Odstranit neaktuální názvy, odkazy a dokumentaci upstreamu.
 - [ ] Zjednodušit konfiguraci a proměnné prostředí.
-- [ ] Provést audit npm závislostí.
+- [x] Provést [audit npm závislostí](docs/npm-audit.md).
+- [ ] Vyřešit nálezy auditu v hlavním projektu i v desktopové aplikaci.
 - [ ] Rozdělit příliš rozsáhlé moduly na menší komponenty.
 - [ ] Ověřit kompatibilitu existujících databázových migrací.
 
