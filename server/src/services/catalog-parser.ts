@@ -143,9 +143,66 @@ function capNote(note: string): string {
     : note;
 }
 
-/** Price hint out of OpenRouter-style `pricing: { prompt, completion }` or a
- *  plain `price: "free"` string, plus the free/not-free verdict the picker
- *  badges on. Anything unrecognizable is left alone — no chip at all. */
+const NESTED_PRICE_FIELDS = ['price_per_million_t', 'price', 'cost', 'amount'] as const;
+
+/** Extract a numeric price from a scalar or a nested pricing descriptor object
+ *  (e.g. Routeway's `{ unit: '1M tokens', price_per_million_t: 0 }`).
+ *  Returns `{ value, alreadyPerMillion }` or null when absent/unparseable. */
+function extractNestedPrice(raw: unknown): { value: number; alreadyPerMillion: boolean } | null {
+  const scalar = priceValue(raw);
+  if (scalar !== null) return { value: scalar, alreadyPerMillion: false };
+  const obj = asRecord(raw);
+  if (!obj) return null;
+  for (const field of NESTED_PRICE_FIELDS) {
+    if (field in obj) {
+      const value = priceValue(obj[field]);
+      if (value !== null) {
+        const unit = typeof obj.unit === 'string' ? obj.unit.toLowerCase() : '';
+        return {
+          value,
+          alreadyPerMillion: field === 'price_per_million_t' || unit.includes('1m'),
+        };
+      }
+      return null;
+    }
+  }
+  return null;
+}
+
+/** True only when a pricing entry (scalar, NagaAI `meters` array, or nested
+ *  Routeway object such as `caching.read.price_per_million_t`) is explicitly zero. */
+function isZeroPricingComponent(key: string, raw: unknown, depth = 0): boolean {
+  if (depth > 3) return false;
+  if (key === 'meters') {
+    if (!Array.isArray(raw) || raw.length === 0) return false;
+    return raw.every(item => {
+      const meter = asRecord(item);
+      return !!meter && priceValue(meter.price) === 0;
+    });
+  }
+  const scalar = priceValue(raw);
+  if (scalar !== null) return scalar === 0;
+  const obj = asRecord(raw);
+  if (!obj) return false;
+  const extracted = extractNestedPrice(obj);
+  if (extracted !== null) return extracted.value === 0;
+  // Nested containers like `caching: { read: { price_per_million_t: 0 } }`.
+  const entries = Object.entries(obj).filter(([k]) => k !== 'unit' && k !== 'currency');
+  return entries.length > 0 && entries.every(([k, v]) => isZeroPricingComponent(k, v, depth + 1));
+}
+
+function normalizedPerMillion(raw: unknown): number | null {
+  const extracted = extractNestedPrice(raw);
+  if (!extracted) return null;
+  if (extracted.value === 0) return 0;
+  return extracted.alreadyPerMillion ? extracted.value : perMillionTokens(extracted.value);
+}
+
+/** Price hint out of OpenRouter-style `pricing: { prompt, completion }`,
+ *  Routeway nested `{ input: { price_per_million_t }, output: { ... } }`,
+ *  NagaAI `{ prompt, completion, meters: [...] }`, or a plain `price: "free"`
+ *  string, plus the free/not-free verdict the picker badges on. Anything
+ *  unrecognizable is left alone — no chip at all. */
 function priceHintOf(record: Record<string, unknown>): { note: string; isFree: boolean } | undefined {
   let hasFreePrice = false;
   let hasUnknownPrice = false;
@@ -164,8 +221,8 @@ function priceHintOf(record: Record<string, unknown>): { note: string; isFree: b
       if (value !== undefined) hasUnknownPrice = true;
       continue;
     }
-    const prompt = perMillionTokens(pricing.prompt);
-    const completion = perMillionTokens(pricing.completion);
+    const prompt = normalizedPerMillion(pricing.prompt ?? pricing.input);
+    const completion = normalizedPerMillion(pricing.completion ?? pricing.output);
     const request = priceValue(pricing.request);
     const image = priceValue(pricing.image);
     const parts: string[] = [];
@@ -177,8 +234,13 @@ function priceHintOf(record: Record<string, unknown>): { note: string; isFree: b
     if (parts.length > 0) return { note: capNote(parts.join(' ')), isFree: false };
 
     // Missing or invalid token prices are unknown, not zero. Any additional
-    // advertised component must also be explicitly zero before claiming free.
-    if (prompt === 0 && completion === 0 && Object.values(pricing).every(raw => priceValue(raw) === 0)) {
+    // advertised component (including meters or nested caching prices) must
+    // also be explicitly zero before claiming free.
+    if (
+      prompt === 0
+      && completion === 0
+      && Object.entries(pricing).every(([k, v]) => isZeroPricingComponent(k, v))
+    ) {
       hasFreePrice = true;
     } else {
       hasUnknownPrice = true;

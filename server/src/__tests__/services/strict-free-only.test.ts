@@ -85,6 +85,24 @@ describe('Strict free-only routing mode (v0.5)', () => {
     const chosen = routeRequest(100);
     expect(chosen.platform).toBe('openrouter');
     expect(chosen.modelId).toBe('meta/llama-3.3-70b:free');
+    expect(chosen.selectionReason).toMatchObject({
+      trigger: 'strategy_score',
+      strictFreeOnly: true,
+      gates: { vision: false, tools: false, structured: false, estimatedTokens: 100 },
+    });
+    expect(chosen.selectionReason?.skippedCount).toBeGreaterThanOrEqual(2);
+    expect(chosen.selectionReason?.summary).toContain('strictFreeOnly=true');
+
+    // Explicit pin trigger is surfaced in selectionReason when strict free-only allows it.
+    const pinned = routeRequest(100, undefined, chosen.modelDbId, false, false, undefined, undefined, false, undefined, 0, undefined, undefined, 'meta/llama-3.3-70b:free');
+    expect(pinned.selectionReason?.trigger).toBe('explicit_pin');
+
+    // Normal strategy selection with strict free-only disabled.
+    setStrictFreeOnlyEnabled(false);
+    const normal = routeRequest(100);
+    expect(normal.selectionReason?.strictFreeOnly).toBe(false);
+    expect(normal.selectionReason?.trigger).toBe('strategy_score');
+    setStrictFreeOnlyEnabled(true);
 
     // Conflicting paid metadata in catalog_entries blocks even a :free alias.
     getDb().prepare(`

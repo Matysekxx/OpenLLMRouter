@@ -87,6 +87,45 @@ function loadCatalogPricingIndex(db: Db): Map<string, string> {
   return index;
 }
 
+function attachRouteReason(
+  entry: ChainRow,
+  route: RouteResult,
+  strategy: RoutingStrategy,
+  strictFreeOnly: boolean,
+  preferredModelDbId: number | undefined,
+  explicitModel: string | null | undefined,
+  requireVision: boolean,
+  requireTools: boolean,
+  requireStructured: boolean,
+  estimatedTokens: number,
+  skippedCount: number,
+): RouteResult {
+  const trigger: RouteSelectionReason['trigger'] =
+    explicitModel && (entry.model_id === explicitModel || `${entry.platform}:${entry.model_id}` === explicitModel)
+      ? 'explicit_pin'
+      : preferredModelDbId === entry.model_db_id
+        ? 'sticky_session'
+        : entry.tier_rank != null
+          ? 'tier_rank'
+          : 'strategy_score';
+  const tierRank = entry.tier_rank ?? null;
+  route.selectionReason = {
+    strategy,
+    trigger,
+    tierRank,
+    strictFreeOnly,
+    gates: {
+      vision: requireVision,
+      tools: requireTools,
+      structured: requireStructured,
+      estimatedTokens,
+    },
+    skippedCount,
+    summary: `strategy=${strategy}, trigger=${trigger}, strictFreeOnly=${strictFreeOnly}, skipped=${skippedCount}`,
+  };
+  return route;
+}
+
 function isModelVerifiedFree(platform: string, modelId: string, pricingIndex: Map<string, string>): boolean {
   const observed = pricingIndex.get(`${platform}\0${modelId}`);
   if (observed !== undefined) return observed === 'verified_free';
@@ -307,8 +346,24 @@ export interface ChainRow {
   tier_rank?: number | null;
 }
 
+export interface RouteSelectionReason {
+  strategy: RoutingStrategy;
+  trigger: 'explicit_pin' | 'sticky_session' | 'tier_rank' | 'strategy_score';
+  tierRank: number | null;
+  strictFreeOnly: boolean;
+  gates: {
+    vision: boolean;
+    tools: boolean;
+    structured: boolean;
+    estimatedTokens: number;
+  };
+  skippedCount: number;
+  summary: string;
+}
+
 export interface RouteResult {
   provider: BaseProvider;
+  selectionReason?: RouteSelectionReason;
   modelId: string;
   modelDbId: number;
   apiKey: string;
@@ -2917,7 +2972,7 @@ function walkChain(estimatedTokens = 1000, skipKeys?: Set<string>, preferredMode
     // can serve right now — in which case we fall through to the next model in
     // the sorted chain for THIS request (no explicit penalty needed).
     const route = selectKeyForModel(entry, estimatedTokens, skipKeys, diag, { atCap, pausedRoutes });
-    if (route) return route;
+    if (route) return attachRouteReason(entry, route, strategy, strictFreeOnly, preferredModelDbId, explicitModel, requireVision, requireTools, requireStructured, estimatedTokens, diag.length);
   }
 
   // Nothing is free, but some keys are only busy (#2401): wait for one instead of
@@ -2926,7 +2981,7 @@ function walkChain(estimatedTokens = 1000, skipKeys?: Set<string>, preferredMode
   if (!skipKeys?.has(NO_KEY_QUEUE)) {
     for (const entry of atCap) {
       const route = selectKeyForModel(entry, estimatedTokens, skipKeys, undefined, { queue: true });
-      if (route) return route;
+      if (route) return attachRouteReason(entry, route, strategy, strictFreeOnly, preferredModelDbId, explicitModel, requireVision, requireTools, requireStructured, estimatedTokens, diag.length);
     }
   }
 

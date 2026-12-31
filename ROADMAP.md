@@ -50,7 +50,7 @@
 - [x] Rozlišovat chyby modelu, API klíče a poskytovatele.
 - [x] Přidat celkový časový rozpočet požadavku.
 - [x] Zabránit nebezpečnému opakování požadavků po zahájení streamu.
-- [ ] Vysvětlovat, proč router vybral konkrétní model.
+- [x] Vysvětlovat, proč router vybral konkrétní model.
 
 ## v0.6 – Analytics & Quota Intelligence
 

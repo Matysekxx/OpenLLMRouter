@@ -5,7 +5,7 @@ import { initDb, getDb } from '../../db/index.js';
 import { getAllProviders, getProvider } from '../../providers/index.js';
 import { FreeRouteProvider } from '../../providers/free-route.js';
 import { acceptsVerifiedFreeModel, requiresFreeAlias } from '../../services/local-catalog.js';
-import { isModelCatalogSource } from '../../services/model-discovery.js';
+import { isModelCatalogSource, parseModelCatalog } from '../../services/model-discovery.js';
 import { specialistUrls } from '../../services/specialist-catalog.js';
 import { SEARCH_PLATFORMS } from '../../lib/search-platforms.js';
 import { mintDashboardToken } from '../helpers/auth.js';
@@ -93,6 +93,81 @@ describe('Free-model discovery audit across all providers', () => {
     expect(
       acceptsVerifiedFreeModel('google', { id: 'gemini-2.5-flash', isFree: false, priceNote: '$0.30/M' }),
     ).toBe(false);
+  });
+
+  it('parses live pricing shapes from routeway, nagaai, openrouter and kilo', () => {
+    const routeway = parseModelCatalog({
+      data: [
+        {
+          id: 'gemma-4-26b-a4b-it-luminous:free',
+          pricing: {
+            input: { unit: '1M tokens', price_per_million_t: 0 },
+            output: { unit: '1M tokens', price_per_million_t: 0 },
+            caching: { read: { unit: '1M tokens', price_per_million_t: 0 } },
+          },
+        },
+        {
+          id: 'gemma-4-26b-a4b-it-paid:free',
+          pricing: {
+            input: { unit: '1M tokens', price_per_million_t: 0.5 },
+            output: { unit: '1M tokens', price_per_million_t: 0 },
+          },
+        },
+      ],
+    }, 'routeway');
+    expect(routeway.map(m => ({ id: m.id, isFree: m.isFree }))).toEqual([
+      { id: 'gemma-4-26b-a4b-it-luminous:free', isFree: true },
+    ]);
+
+    const nagaai = parseModelCatalog({
+      data: [
+        {
+          id: 'z-ai/glm-5.3:free',
+          pricing: {
+            prompt: '0',
+            completion: '0',
+            meters: [
+              { meter: 'input_token', unit: 'token', price: '0', conditions: {} },
+              { meter: 'output_token', unit: 'token', price: '0', conditions: {} },
+            ],
+          },
+        },
+        {
+          id: 'z-ai/glm-5.3-meter-paid:free',
+          pricing: {
+            prompt: '0',
+            completion: '0',
+            meters: [
+              { meter: 'input_token', unit: 'token', price: '0.0001', conditions: {} },
+            ],
+          },
+        },
+      ],
+    }, 'nagaai');
+    expect(nagaai.map(m => ({ id: m.id, isFree: m.isFree }))).toEqual([
+      { id: 'z-ai/glm-5.3:free', isFree: true },
+    ]);
+
+    const openrouter = parseModelCatalog({
+      data: [
+        { id: '~z-ai/glm-latest:free', pricing: { prompt: '0', completion: '0' } },
+        { id: 'google/lyria-4', pricing: { prompt: '0', completion: '0', request: '0.1' } },
+      ],
+    }, 'openrouter');
+    expect(openrouter.map(m => m.id)).toEqual(['~z-ai/glm-latest:free']);
+
+    const kilo = parseModelCatalog({
+      data: [
+        { id: 'kilo-auto/free', pricing: { prompt: '0', completion: '0' } },
+        { id: 'upstage/solar-mini-4-5-free', pricing: { prompt: '0', completion: '0' } },
+        { id: '~recursive/flint-latest:free', pricing: { prompt: '0', completion: '0' } },
+      ],
+    }, 'kilo');
+    expect(kilo.map(m => m.id)).toEqual([
+      '~recursive/flint-latest:free',
+      'kilo-auto/free',
+      'upstage/solar-mini-4-5-free',
+    ]);
   });
 
   it('accounts for all 136 registered providers (101 std + 9 specialist + 26 non-listing)', () => {
