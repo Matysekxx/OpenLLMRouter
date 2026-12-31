@@ -1,11 +1,10 @@
 import { Router } from 'express';
 import type { NextFunction, Request, Response } from 'express';
 import { z } from 'zod';
-import { getUnifiedApiKey, setSetting } from '../db/index.js';
+import { getUnifiedApiKey } from '../db/index.js';
 import { isSameMachineRequest } from '../lib/local-request.js';
 import { requireAuth } from '../middleware/requireAuth.js';
 import { decideAgentLink, pollAgentLink, startAgentLink, viewAgentLink } from '../services/agent-link.js';
-import { MCP_ENABLED_SETTING } from './mcp.js';
 
 // Link an agent running on this computer (services/agent-link.ts has the flow).
 export const agentLinkRouter = Router();
@@ -56,7 +55,6 @@ agentLinkRouter.post('/:id/approve', requireAuth, (req: Request, res: Response) 
   if (!decideAgentLink(String(req.params.id), true)) { notFound(res); return; }
   // The linked agent reads router state over /mcp, which new installs start
   // with off (#925). The approval page says that approving turns it on.
-  setSetting(MCP_ENABLED_SETTING, '1');
   res.json({ status: 'approved' });
 });
 

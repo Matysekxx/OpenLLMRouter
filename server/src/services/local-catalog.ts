@@ -1,6 +1,6 @@
 // These providers publish separate zero-cost aliases. Never treat a generic
 // model id or a contradictory price as permission to spend an account balance.
-const aliasRules: Record<string, { suffixes: string[]; exact?: string[] }> = {
+const aliasRules: Record<string, { suffixes: string[]; prefixes?: string[]; exact?: string[] }> = {
   orcarouter: { suffixes: ['-free'], exact: ['orcarouter/free'] },
   unorouter: { suffixes: [':free'] },
   openrouter: { suffixes: [':free'], exact: ['openrouter/free'] },
@@ -15,6 +15,11 @@ const aliasRules: Record<string, { suffixes: string[]; exact?: string[] }> = {
   bazaarlink: { suffixes: [':free'], exact: ['auto:free'] },
   // Live xKiro catalog marks free models with :free (29/148 as of 2026-12-31).
   xkiro: { suffixes: [':free'] },
+  // Blaze and APINex expose permanent free models with a `free/` prefix.
+  blaze: { suffixes: [], prefixes: ['free/'] },
+  apinex: { suffixes: [], prefixes: ['free/'] },
+  // BeatAPI marks free models with a `-free` suffix.
+  beatapi: { suffixes: ['-free'] },
 };
 export const freeAliasProviders = Object.keys(aliasRules);
 
@@ -31,6 +36,7 @@ export function acceptsFreeAlias(platform: string, model: {
   const rule = requiresFreeAlias(platform) ? aliasRules[platform] : undefined;
   return !!rule && (
     rule.suffixes.some(suffix => model.id.endsWith(suffix))
+    || (rule.prefixes?.some(prefix => model.id.startsWith(prefix)) ?? false)
     || (rule.exact?.includes(model.id) ?? false)
   );
 }
@@ -77,11 +83,14 @@ export function acceptsVerifiedFreeModel(platform: string, model: { id: string; 
   return model.isFree === true;
 }
 
-/** Strip only a known pricing suffix, never a checkpoint, size or quantization. */
+/** Strip only a known pricing suffix or prefix, never a checkpoint, size or quantization. */
 export function freeCheckpointId(platform: string, id: string): string {
   const rule = requiresFreeAlias(platform) ? aliasRules[platform] : undefined;
   const suffix = rule?.suffixes.find(s => id.endsWith(s));
-  return suffix ? id.slice(0, -suffix.length) : id;
+  if (suffix) return id.slice(0, -suffix.length);
+  const prefix = rule?.prefixes?.find(p => id.startsWith(p));
+  if (prefix) return id.slice(prefix.length);
+  return id;
 }
 
 /** A native vendor's exact model identity, not a fuzzy display-name match. */

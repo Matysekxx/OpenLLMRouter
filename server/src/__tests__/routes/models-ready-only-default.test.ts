@@ -286,13 +286,6 @@ describe('GET /v1/models ready-only default (#2051)', () => {
     expect((await request('GET', '/v1/models/auto', undefined, inference())).status).toBe(200);
   });
 
-  it('does not touch the Ollama list', async () => {
-    const before = await request('GET', '/api/tags', undefined, inference());
-    await setReadyOnly(true);
-    const after = await request('GET', '/api/tags', undefined, inference());
-    expect(after.raw).toBe(before.raw);
-  });
-
   it('rejects a body that is not a strict boolean', async () => {
     for (const body of [{ enabled: 'yes' }, { enabled: 1 }, {}, { enabled: true, extra: 1 }]) {
       const response = await request('PUT', '/api/settings/models-ready-only', body, dashboard());

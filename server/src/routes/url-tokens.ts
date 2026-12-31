@@ -1,7 +1,6 @@
 import { Router } from 'express';
 import type { NextFunction, Request, Response } from 'express';
 import { getUnifiedApiKey } from '../db/index.js';
-import { ollamaRouter } from './ollama.js';
 import { proxyRouter } from './proxy.js';
 import { responsesRouter } from './responses.js';
 import { validateUrlToken } from '../services/url-tokens.js';
@@ -37,6 +36,3 @@ urlTokenRouter.use((req: Request, res: Response, next: NextFunction) => {
 // OpenAI models/chat and Responses under /v1/t/{token}/...
 urlTokenRouter.use(proxyRouter);
 urlTokenRouter.use(responsesRouter);
-
-// Headerless clients may also use /v1/t/{token}/api/chat and /api/tags.
-urlTokenRouter.use(ollamaRouter);

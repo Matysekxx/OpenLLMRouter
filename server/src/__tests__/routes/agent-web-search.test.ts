@@ -341,24 +341,4 @@ describe('agent web search served from the search pool', () => {
       expect(assistants[0].content).toContain('Version 9 shipped.');
     });
   });
-
-  describe('MCP web_search tool', () => {
-    async function rpc(message: unknown) {
-      return post('/mcp', message, bearer());
-    }
-
-    it('searches through runSearch and returns the hits', async () => {
-      const { status, body } = await rpc({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'web_search', arguments: { query: 'version 9', max_results: 3, topic: 'news' } } });
-      expect(status).toBe(200);
-      expect(runSearchMock).toHaveBeenCalledWith('version 9', { maxResults: 3, topic: 'news' });
-      const data = JSON.parse(body.result.content[0].text);
-      expect(data.provider).toBe('tavily');
-      expect(data.results[0]).toEqual({ title: 'Release notes', url: 'https://example.com/news/1', content: 'Version 9 shipped on Monday.' });
-    });
-
-    it('reports a missing query as a tool error', async () => {
-      const { body } = await rpc({ jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'web_search', arguments: {} } });
-      expect(body.result.isError).toBe(true);
-    });
-  });
 });

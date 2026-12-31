@@ -17,7 +17,6 @@ import { profilesRouter } from './routes/profiles.js';
 import { embeddingsRouter } from './routes/embeddings.js';
 import { mediaRouter } from './routes/media.js';
 import { searchRouter } from './routes/search.js';
-import { decisionsRouter } from './routes/decisions.js';
 import { analyticsRouter } from './routes/analytics.js';
 import { healthRouter } from './routes/health.js';
 import { freeTierRouter } from './routes/free-tier.js';
@@ -27,11 +26,8 @@ import { cacheRouter } from './routes/cache.js';
 import { compressionRouter } from './routes/compression.js';
 import { authRouter } from './routes/auth.js';
 import { docsRouter } from './routes/docs.js';
-import { mcpRouter } from './routes/mcp.js';
 import { agentLinkRouter } from './routes/agent-link.js';
 import { statusRouter, providersRouter } from './routes/status.js';
-import { geminiRouter } from './routes/gemini.js';
-import { ollamaRouter } from './routes/ollama.js';
 import { urlTokenRouter } from './routes/url-tokens.js';
 import { updateRouter } from './routes/update.js';
 import { moderationRouter } from './routes/moderation.js';
@@ -265,14 +261,6 @@ export function createApp(config?: Config) {
   // auth scheme. Its legacy /api/embeddings handler explicitly falls through
   // when it sees a valid dashboard session.
   // The same per-IP limiter as /v1 runs first: key-required mode is a
-  // brute-forceable credential check without it. Dashboard traffic on the
-  // shared /api/embeddings path shares the (generous, configurable) budget.
-  app.use(
-    ['/api/tags', '/api/ps', '/api/version', '/api/show', '/api/chat', '/api/generate', '/api/embed', '/api/embeddings'],
-    createProxyRateLimiter(cfg.proxyRateLimitRpm),
-  );
-  app.use(ollamaRouter);
-
   // Admin API — all routes share an IP-based rate limiter to throttle
   // brute-force attempts (auth, key export, etc). The limiter is mounted
   // broadly on /api; requireAuth gates each sub-path individually so that
@@ -334,7 +322,6 @@ export function createApp(config?: Config) {
   app.use('/api/embeddings', requireAuth, embeddingsRouter);
   app.use('/api/media', requireAuth, mediaRouter);
   app.use('/api/search', requireAuth, searchRouter);
-  app.use('/api/decisions', requireAuth, decisionsRouter);
   app.use('/api/analytics', requireAuth, analyticsRouter);
   app.use('/api/health', requireAuth, healthRouter);
   app.use('/api/free-tier', requireAuth, freeTierRouter);
@@ -384,18 +371,6 @@ export function createApp(config?: Config) {
   // OpenAI Responses API shim (Codex CLI requires wire_api="responses"; see #96)
   app.use('/v1', responsesRouter);
 
-  // Native Gemini wire surface for Gemini CLI and Gemini-lineage agents.
-  app.use('/v1beta', createProxyRateLimiter(cfg.proxyRateLimitRpm));
-  app.use('/v1beta', geminiRouter);
-
-  // MCP server (Model Context Protocol over stateless Streamable HTTP):
-  // gateway introspection tools for MCP-speaking agents. Unified-key auth,
-  // like /v1 — NOT behind the dashboard session gate. Same per-IP limiter as
-  // /v1 (its own bucket): both surfaces guard the same unified key, so an
-  // unauthenticated brute-force must not get a free throttle-less oracle here.
-  app.use('/mcp', createProxyRateLimiter(cfg.proxyRateLimitRpm));
-  app.use('/mcp', mcpRouter);
-
   // Liveness / readiness probes for orchestrators (GET /livez, /readyz, #433).
   // Unauthenticated so a load balancer can probe them; registered before the
   // static / SPA-fallback block below so these root paths resolve to JSON
@@ -405,7 +380,7 @@ export function createApp(config?: Config) {
   // Unmatched API-surface paths get a JSON 404 that names the right URL, never
   // the dashboard's HTML (which reached clients as a 200 or an HTML 404 that
   // OpenAI SDKs can't parse).
-  app.use(['/v1', '/v1beta'], (req, res) => {
+  app.use('/v1', (req, res) => {
     res.status(404).json({
       error: {
         message: `No endpoint at ${req.method} ${req.originalUrl.split('?')[0]}. `

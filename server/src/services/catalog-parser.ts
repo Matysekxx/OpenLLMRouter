@@ -173,6 +173,7 @@ function extractNestedPrice(raw: unknown): { value: number; alreadyPerMillion: b
  *  Routeway object such as `caching.read.price_per_million_t`) is explicitly zero. */
 function isZeroPricingComponent(key: string, raw: unknown, depth = 0): boolean {
   if (depth > 3) return false;
+  if (key === 'type' || key === 'unit' || key === 'currency') return typeof raw === 'string';
   if (key === 'meters') {
     if (!Array.isArray(raw) || raw.length === 0) return false;
     return raw.every(item => {

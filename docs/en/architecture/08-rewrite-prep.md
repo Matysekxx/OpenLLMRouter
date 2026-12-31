@@ -16,20 +16,25 @@ future rewrite in Rust or Go.
 | Smart Routing Engine | `server/src/services/router.ts`, `lib/fallback-loop.ts`, `ratelimit.ts` | Strict `free-only`, cooldowns, `Retry-After`, `RouteSelectionReason`, request time budgets |
 | Configuration frontend | `client/` | Dashboard for keys, provider inventory, fallback chains, settings |
 
-## Candidates to prune before rewrite (awaiting confirmation)
+## Removed routes (pruned for server-focused architecture)
+
+- **MCP server (`/mcp`)** — removed (`server/src/routes/mcp.ts`); agent harnesses supply their own MCP/skills.
+- **Gemini native proxy (`/v1beta`)** — removed (`server/src/routes/gemini.ts`); `GoogleProvider` remains active for `/v1/*`.
+- **Ollama emulation (`ollamaRouter`)** — removed (`server/src/routes/ollama.ts`); `ollama` Cloud provider remains active for `/v1/*`.
+- **Decision / classifier API (`/api/decisions`)** — removed (`server/src/routes/decisions.ts`).
+
+*Kept by decision:* Built-in **Playground & conversations** (`/api/conversations`) for testing, **`GoogleProvider`**, and **`ollama` Cloud provider**.
+
+## Candidates still to prune before rewrite (awaiting confirmation)
 
 None of these are required for an LLM gateway server + configuration UI:
 
 1. **`desktop/` (Electron app)** — separate heavy build target and release pipeline. *Note:* `Dockerfile:63` currently copies `desktop/package.json` solely for the display version; remove that copy if `desktop/` is deleted.
 2. **Media generation (`/api/media`)** — image, video, audio, TTS, and STT routes (`services/media*.ts`, `stackbilt`, `toshiv`, `varosity`, `speechify`, `rime`, `freetts`, `speechflow`, `sttai`, `replicavox`, `typecast`, `cartesia`, `hfspaces`, `apify`, `cloudinary`).
 3. **Web search (`/api/search`)** — 11 search engine integrations (`tavily`, `exa`, `firecrawl`, `linkup`, `parallel`, `keenable`, `outcrawl`, `tinyfish`, `serpapi`, `serpsearch`, `brave`).
-4. **Decision / classifier API (`/api/decisions`)** — `halx`, `aisense`, `classifierdev`, `tanod`, `nyckel`, `apiverve`, `routing-decision.ts`.
+4. **Decision / classifier backend services & providers** — `halx`, `aisense`, `classifierdev`, `tanod`, `nyckel`, `apiverve`, `routing-decision.ts`, `services/decision.ts`.
 5. **Moderation (`/v1/moderation`)** — `server/src/routes/moderation.ts`.
-6. **Ollama emulation (`ollamaRouter`)** — `server/src/routes/ollama.ts`.
-7. **Gemini native proxy (`/v1beta`)** — `server/src/routes/gemini.ts` (keep only if Gemini CLI clients are needed).
-8. **MCP server (`/mcp`)** — `server/src/routes/mcp.ts`.
-9. **Built-in Playground & conversations (`/api/conversations`)** — server-side chat history storage and Playground UI.
-10. **`cli/` interactive wizard** — keep only if users run `openllmrouter` locally to configure Codex/Claude.
+6. **`cli/` interactive wizard** — keep only if users run `openllmrouter` locally to configure Codex/Claude.
 
 ## Recommended rewrite sequence
 

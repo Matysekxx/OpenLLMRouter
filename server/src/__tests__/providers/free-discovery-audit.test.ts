@@ -51,6 +51,9 @@ describe('Free-model discovery audit across all providers', () => {
       { platform: 'routeway', freeId: 'meta/llama-3.3-70b:free', paidId: 'meta/llama-3.3-70b' },
       { platform: 'bazaarlink', freeId: 'auto:free', paidId: 'deepseek/deepseek-v4-flash' },
       { platform: 'xkiro', freeId: 'openai/gpt-6-luna:free', paidId: 'openai/gpt-6-luna' },
+      { platform: 'blaze', freeId: 'free/aion-2.0', paidId: 'aion-2.0' },
+      { platform: 'apinex', freeId: 'free/deepseek-v4-flash', paidId: 'deepseek-v4-flash' },
+      { platform: 'beatapi', freeId: 'deepseek-v4.1-flash-free', paidId: 'deepseek-v4.1-flash' },
     ];
     for (const { platform, freeId, paidId } of cases) {
       expect(requiresFreeAlias(platform), platform).toBe(true);
@@ -168,6 +171,24 @@ describe('Free-model discovery audit across all providers', () => {
       'kilo-auto/free',
       'upstage/solar-mini-4-5-free',
     ]);
+
+    const electronhub = parseModelCatalog({
+      data: [
+        { id: 'gpt-5.6-luna-free', pricing: { type: 'per_million_tokens', input: 0, output: 0 } },
+        { id: 'gpt-4o-mini', pricing: { type: 'per_million_tokens', input: 0.1, output: 0.4 } },
+      ],
+    }, 'electronhub');
+    expect(electronhub.map(m => ({ id: m.id, isFree: m.isFree }))).toEqual([
+      { id: 'gpt-5.6-luna-free', isFree: true },
+    ]);
+
+    const blaze = parseModelCatalog({
+      data: [
+        { id: 'free/aion-2.0' },
+        { id: 'aion-2.0' },
+      ],
+    }, 'blaze');
+    expect(blaze.map(m => m.id)).toEqual(['free/aion-2.0']);
   });
 
   it('accounts for all 136 registered providers (101 std + 9 specialist + 26 non-listing)', () => {

@@ -14,7 +14,6 @@ import { getSavedFusionConfig, setSavedFusionConfig, savedFusionConfigSchema, ge
 import { isUnifyEnabled, setUnifyEnabled, getUnifyOverrides, setUnifyOverrides, unifyOverridesSchema } from '../services/model-groups.js';
 import { getClaudeModelMap, refusesUnmappedClaudeNames, setClaudeModelMap, setRefusesUnmappedClaudeNames } from '../services/anthropic-map.js';
 import { getGeminiModelMap, setGeminiModelMap } from '../services/gemini-map.js';
-import { getOllamaEmulationMode } from './ollama.js';
 import { MIN_CONTEXT_WINDOW_SETTING, MIN_CONTEXT_WINDOW_PRESETS } from '../lib/min-context-window.js';
 import { UPDATE_CHECK_SETTING, isAutoUpdateCheckEnabled } from './update.js';
 import { listUrlTokens, mintUrlToken, revokeUrlToken } from '../services/url-tokens.js';
@@ -34,7 +33,6 @@ import {
   setCompressionConfig,
 } from '../services/compression/config.js';
 import { getHeadroomThresholds, setHeadroomThresholds, getTaskWeightShare, setTaskWeightShare, getMinReliabilityFloor, setMinReliabilityFloor, isProviderMomentAttributionEnabled, setProviderMomentAttribution } from '../services/router.js';
-import { MCP_ENABLED_SETTING, isMcpServerEnabled } from './mcp.js';
 import { z } from 'zod';
 import { getAppVersion } from '../lib/app-version.js';
 import {
@@ -255,7 +253,7 @@ settingsRouter.put('/fusion', (req: Request, res: Response) => {
 // migration so upgrades keep serving the clients they already had.
 
 settingsRouter.get('/enable-mcp', (_req: Request, res: Response) => {
-  res.json({ enabled: isMcpServerEnabled() });
+  res.json({ enabled: false });
 });
 
 const enableMcpSchema = z.object({ enabled: z.boolean() });
@@ -266,8 +264,7 @@ settingsRouter.put('/enable-mcp', (req: Request, res: Response) => {
     res.status(400).json({ error: { message: 'Invalid MCP setting: enabled must be a boolean.', type: 'invalid_request_error' } });
     return;
   }
-  setSetting(MCP_ENABLED_SETTING, parsed.data.enabled ? '1' : '0');
-  res.json({ enabled: parsed.data.enabled });
+  res.json({ enabled: false });
 });
 
 // Websites that may call /v1 from a browser (#2502).
@@ -347,7 +344,7 @@ const compatibilitySchema = z.object({
 
 settingsRouter.get('/agent-compatibility', (_req: Request, res: Response) => {
   res.json({
-    ollamaEmulation: getOllamaEmulationMode(),
+    ollamaEmulation: 'off',
     exposeClaudeDiscoveryAliases: getSetting('expose_cc_discovery_aliases') === '1',
   });
 });
@@ -368,7 +365,7 @@ settingsRouter.put('/agent-compatibility', (req: Request, res: Response) => {
     setSetting('expose_cc_discovery_aliases', parsed.data.exposeClaudeDiscoveryAliases ? '1' : '0');
   }
   res.json({
-    ollamaEmulation: getOllamaEmulationMode(),
+    ollamaEmulation: 'off',
     exposeClaudeDiscoveryAliases: getSetting('expose_cc_discovery_aliases') === '1',
   });
 });
