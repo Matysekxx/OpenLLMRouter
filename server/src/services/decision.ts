@@ -131,7 +131,6 @@ interface DecisionModelRow {
 
 interface DecisionModelMeta {
   contextWindow?: number;
-  premiumSince?: string;
 }
 
 function parseMeta(raw: string | null): DecisionModelMeta {

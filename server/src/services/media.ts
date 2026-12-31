@@ -4,9 +4,7 @@
 // `media_models` table so they can NEVER enter the chat router's candidate pool
 // (a chat request can't misroute to an image model) and never pollute the chat
 // token budget. Each platform has a small adapter here; routing fails over
-// across the providers serving the same modality. The rows are maintained in the
-// published catalog and arrive via catalog-sync (premium on the live tier within
-// ~12h, free once each model is 30 days old) — never seeded by migrations.
+// across the providers serving the same modality.
 import { setTimeout as wait } from 'node:timers/promises';
 import { getDb } from '../db/index.js';
 import { parseRetryAfterMs } from '../providers/base.js';

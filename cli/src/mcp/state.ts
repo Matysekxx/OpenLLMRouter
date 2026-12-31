@@ -3,16 +3,13 @@ import os from 'node:os';
 import path from 'node:path';
 import { gatewayRoot } from '../keys.js';
 
-// What the setup MCP remembers between sessions: which router it is linked to,
-// that router's unified key, and whether Premium was already mentioned. One
-// file, readable only by its owner, like the agent configs `setup-*` writes.
+// The setup MCP stores the last router and its unified key in an owner-only file.
 
 export interface McpState {
   /** The router used last, tried first next time. */
   url?: string;
   /** Unified key per router, so a key is only ever sent to its own router. */
   keys?: Record<string, string>;
-  premiumMentioned?: boolean;
 }
 
 /** One spelling per router, so a key saved for localhost is found for 127.0.0.1. */

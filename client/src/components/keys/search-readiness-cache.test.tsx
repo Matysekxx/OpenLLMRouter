@@ -14,7 +14,7 @@ vi.mock('@/lib/toast', () => ({ toast: { success: vi.fn(), error: vi.fn(), info:
 let root: Root, container: HTMLDivElement, client: QueryClient
 let added: boolean, failed: boolean, cooling: boolean, invalid: boolean
 const engine = (): SearchEngine => ({ id: 1, platform: 'parallel', engineId: 'parallel-search', displayName: 'Parallel', priority: 0, enabled: true,
-  quotaLabel: '', creditsPerQuery: null, features: null, premiumSince: null, keyCount: added ? 1 : 0, healthyKeyCount: added && !invalid ? 1 : 0, searchesThisMonth: 0 })
+  quotaLabel: '', creditsPerQuery: null, features: null, keyCount: added ? 1 : 0, healthyKeyCount: added && !invalid ? 1 : 0, searchesThisMonth: 0 })
 const status = (): SearchReadiness => ({ status: added && !invalid ? cooling ? 'cooling_down' : 'ready' : 'needs_configuration',
   engines: [{ engine: 'parallel-search', platform: 'parallel', state: added ? invalid ? 'key_error' : cooling ? 'cooling_down' : 'ready' : 'needs_key' }],
   missing_from_catalog: [], catalog: { appliedVersion: 'test', appliedTier: 'monthly', lastSyncMs: 1, lastError: null } })

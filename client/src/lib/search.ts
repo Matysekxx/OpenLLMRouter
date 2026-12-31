@@ -54,7 +54,6 @@ export interface SearchEngine {
   quotaLabel: string
   creditsPerQuery: number | null
   features: { news?: boolean; answer?: boolean; fullContent?: boolean } | null
-  premiumSince: string | null
   keyCount: number
   healthyKeyCount: number
   searchesThisMonth: number

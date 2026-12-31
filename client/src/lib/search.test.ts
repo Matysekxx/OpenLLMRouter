@@ -21,7 +21,6 @@ const engine = (over: Partial<SearchEngine>): SearchEngine => ({
   quotaLabel: '',
   creditsPerQuery: 1,
   features: null,
-  premiumSince: null,
   keyCount: 1,
   healthyKeyCount: 1,
   searchesThisMonth: 0,

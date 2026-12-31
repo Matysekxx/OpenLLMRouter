@@ -54,15 +54,11 @@ interface ProfileRow {
  * client can't distinguish "disabled" from "deleted".
  */
 /**
- * The 401 text for a rejected inference key. A OpenLLMRouter licence key
- * (`fla_…`) pasted where the API key belongs is the most common cause, and a
- * bare "Invalid API key" sent people hunting for the wrong problem, so that
- * case names the right key. Only the prefix is checked: the licence key is not
- * looked up or echoed.
+ * Recognize legacy licence keys by prefix only. Never echo the rejected token.
  */
 export function invalidApiKeyMessage(token: string | undefined): string {
   if (token?.trim().toLowerCase().startsWith('fla_')) {
-    return 'Invalid API key: this is your OpenLLMRouter licence key (fla_...). It unlocks Premium and is not an API key. '
+    return 'Invalid API key: this looks like a legacy licence key. '
       + 'Use the Unified API key from the Keys page (it starts with "openllmrouter-"), or click "Connect to OpenLLMRouter" on the Agents page.';
   }
   return 'Invalid API key';

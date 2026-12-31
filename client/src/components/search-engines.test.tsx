@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 // #1174: Models → Search lists the catalog's search engines in failover order,
-// marks the first enabled one as default, badges Premium-first rows with the
-// day they reach Free, and promotes an engine with PATCH priority 0.
+// marks the first enabled one as default and promotes an engine with PATCH priority 0.
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest'
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
@@ -17,7 +16,7 @@ vi.mock('@/lib/api', () => ({ apiFetch: vi.fn() }))
 const engine = (over: Partial<SearchEngine>): SearchEngine => ({
   id: 1, platform: 'tavily', engineId: 'tavily-search', displayName: 'Tavily', priority: 0,
   enabled: true, quotaLabel: '1,000 credits/month', creditsPerQuery: 1, features: null,
-  premiumSince: null, keyCount: 1, healthyKeyCount: 1, searchesThisMonth: 0, ...over,
+  keyCount: 1, healthyKeyCount: 1, searchesThisMonth: 0, ...over,
 })
 
 let root: Root
@@ -70,7 +69,8 @@ it('lists engines in priority order and marks the first enabled one as default',
 
 it('ignores legacy premium timestamps', async () => {
   const since = new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString()
-  await mount([engine({ id: 3, platform: 'firecrawl', engineId: 'firecrawl-search', displayName: 'Firecrawl', premiumSince: since })])
+  const legacy = { ...engine({ id: 3, platform: 'firecrawl', engineId: 'firecrawl-search', displayName: 'Firecrawl' }), premiumSince: since }
+  await mount([legacy])
   expect(container.textContent).not.toMatch(/Premium · free from/)
 })
 

@@ -26,9 +26,7 @@ import { markKeyHealthyFromRequest } from './health.js';
 // Web search over the key pool (#1174).
 //
 // Search engines are media_models rows with modality = 'search' (model_id is
-// the engine id, e.g. 'tavily-search'). The catalog's `searchEngines` registry
-// maintains them (see catalog-sync); nothing is bundled, so engines reach
-// Premium first and Free 30 days later like any catalog row. A user can also
+// the engine id, e.g. 'tavily-search'). A user can also
 // register a custom endpoint that speaks Tavily's wire shape at POST {base_url}/search (POST /api/media/custom with
 // modality 'search'), which binds the row to that endpoint's key.
 //
@@ -111,7 +109,6 @@ export interface SearchEngineFeatures {
 export interface SearchEngineMeta {
   creditsPerQuery?: number | null;
   features?: SearchEngineFeatures;
-  premiumSince?: string | null;
 }
 
 interface SearchEngineRow {
@@ -703,7 +700,7 @@ export function noSearchMessage(s: SearchStatus = searchStatus()): string {
   const parts: string[] = [];
   if (s.missing_from_catalog.length > 0) {
     const names = s.missing_from_catalog.map(platformName);
-    parts.push(`${listOf(names, 'and')} ${names.length === 1 ? 'is' : 'are'} set up on the Keys page, but the installed catalog has no ${names.length === 1 ? 'engine for it' : 'engines for them'} yet. ${names.length === 1 ? 'It starts' : 'They start'} working on ${names.length === 1 ? 'its' : 'their'} own once a catalog update adds ${names.length === 1 ? 'it' : 'them'}.`);
+    parts.push(`${listOf(names, 'and')} ${names.length === 1 ? 'is' : 'are'} set up on the Keys page, but the installed catalog has no ${names.length === 1 ? 'engine for it' : 'engines for them'} yet.`);
   }
   const named = (state: SearchEngineState) =>
     [...new Set(s.engines.filter(e => e.state === state && e.platform !== 'custom').map(e => platformName(e.platform)))];
@@ -718,7 +715,7 @@ export function noSearchMessage(s: SearchStatus = searchStatus()): string {
   if (keyed.length > 0) remedies.push(`add a ${listOf(keyed, 'or')} key`);
   if (remedies.length > 0) parts.push(`To search, ${remedies.join(', or ')} on the Keys page.`);
   if (off.length > 0) parts.push(`Turned off under Models → Search: ${listOf([...new Set(off.map(e => platformName(e.platform)))], 'and')}.`);
-  if (s.engines.length === 0) parts.push('The installed catalog has no search engines. Check for a catalog update on the Premium page.');
+  if (s.engines.length === 0) parts.push('No search engines are configured. Register a custom search endpoint with POST /api/media/custom.');
   return `No search engine is ready. ${parts.join(' ')}`.trim();
 }
 
@@ -853,16 +850,11 @@ export interface SearchEngineView {
   quotaLabel: string;
   creditsPerQuery: number | null;
   features: SearchEngineFeatures;
-  premiumSince: string | null;
-  /** premiumSince + 30 days: when a free install receives the engine. */
-  freeFrom: string | null;
   isCustom: boolean;
   keyCount: number;
   healthyKeyCount: number;
   searchesThisMonth: number;
 }
-
-const FREE_LAG_MS = 30 * 24 * 60 * 60 * 1000;
 
 export function listSearchEngines(): SearchEngineView[] {
   const db = getDb();
@@ -884,8 +876,6 @@ export function listSearchEngines(): SearchEngineView[] {
     const keys = row.platform === 'custom'
       ? keyRows.filter(k => k.id === row.key_id)
       : keyRows.filter(k => k.platform === row.platform);
-    const premiumSince = typeof meta.premiumSince === 'string' ? meta.premiumSince : null;
-    const premiumMs = premiumSince ? Date.parse(premiumSince) : NaN;
     return {
       id: row.id,
       platform: row.platform,
@@ -896,8 +886,6 @@ export function listSearchEngines(): SearchEngineView[] {
       quotaLabel: row.quota_label,
       creditsPerQuery: typeof meta.creditsPerQuery === 'number' ? meta.creditsPerQuery : null,
       features: meta.features ?? {},
-      premiumSince,
-      freeFrom: Number.isFinite(premiumMs) ? new Date(premiumMs + FREE_LAG_MS).toISOString() : null,
       isCustom: row.platform === 'custom',
       keyCount: keys.length,
       healthyKeyCount: keys.filter(healthy).length,

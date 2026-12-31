@@ -757,11 +757,13 @@ describe('search service', () => {
     expect(updateSearchEngine(999_999, { enabled: false })).toBe(false);
   });
 
-  it('derives freeFrom 30 days after premiumSince', () => {
+  it('ignores historical release dates in search metadata', () => {
     getDb().prepare(`UPDATE media_models SET meta_json = ? WHERE model_id = 'exa-search'`)
       .run(JSON.stringify({ premiumSince: '2026-10-13T00:00:00.000Z' }));
     const exa = listSearchEngines().find(e => e.engineId === 'exa-search')!;
-    expect(exa.freeFrom).toBe('2026-11-12T00:00:00.000Z');
+    expect(exa).toBeDefined();
+    expect(exa).not.toHaveProperty('freeFrom');
+    expect(exa).not.toHaveProperty('premiumSince');
   });
 
   it('summarises searches per engine and per day', async () => {

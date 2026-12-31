@@ -3,8 +3,8 @@
 ## v0.2 – Úklid a osamostatnění
 
 - [x] Odstranit nepoužívanou logiku původního vzdáleného katalogu.
-- [ ] Prověřit a odstranit zbývající prémiové funkce a paywall.
-- [ ] Zachovat autentizaci, šifrování a bezpečnostní mechanismy.
+- [x] Prověřit a odstranit zbývající prémiové funkce a paywall.
+- [x] Zachovat autentizaci, šifrování a bezpečnostní mechanismy.
 - [ ] Odstranit neaktuální názvy, odkazy a dokumentaci upstreamu.
 - [ ] Zjednodušit konfiguraci a proměnné prostředí.
 - [x] Provést [audit npm závislostí](docs/npm-audit.md).
