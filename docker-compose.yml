@@ -1,0 +1,38 @@
+services:
+  openllmrouter:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    env_file:
+      - .env
+    environment:
+      NODE_ENV: production
+      PORT: 3001
+      # Set by compose, not by you: the address the port below is published
+      # on. When it is loopback (the default), a browser on this machine can
+      # create the first account without the one-time setup code.
+      OPENLLMROUTER_HOST_BIND: ${HOST_BIND:-127.0.0.1}
+    # Bound to localhost by default — OpenLLMRouter is single-user and must not be
+    # exposed to the internet. Set HOST_BIND=0.0.0.0 to reach it from your LAN.
+    ports:
+      - "${HOST_BIND:-127.0.0.1}:${PORT:-3001}:3001"
+    volumes:
+      - openllmrouter-data:/app/server/data
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    restart: unless-stopped
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3001/api/ping').then((res) => { if (!res.ok) process.exit(1); }).catch(() => process.exit(1));"
+        ]
+      interval: 30s
+      timeout: 5s
+      start_period: 15s
+      retries: 3
+
+volumes:
+  openllmrouter-data:
