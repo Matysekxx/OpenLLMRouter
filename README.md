@@ -2,6 +2,8 @@
 
 Open-source, local-first multi-provider LLM router and gateway. Manage provider credentials encrypted at rest, discover live free-tier model catalogs, unify identical checkpoints across providers with automatic failover, and expose OpenAI, Anthropic, Gemini, Ollama, and Codex-compatible endpoints locally.
 
+See the [project roadmap](ROADMAP.md) for planned releases and progress.
+
 ## Features
 
 - **Unified API gateway**: Single local `/v1` endpoint supporting OpenAI Chat Completions, Responses API, Anthropic Messages API, Gemini, Ollama, Embeddings, and MCP.
