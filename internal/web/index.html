@@ -36,6 +36,7 @@
       <form id="auth-form" autocomplete="off">
         <label for="token">Access token</label>
         <input id="token" type="password" placeholder="Paste OLR_TOKEN" autocomplete="off" spellcheck="false" required>
+        <label class="check-field auth-remember"><input id="remember-tab" type="checkbox" checked> Keep unlocked until this tab closes</label>
         <span id="auth-error" class="error" role="alert"></span>
         <button id="connect" class="button primary wide" type="submit">Unlock dashboard</button>
       </form>
@@ -99,7 +100,16 @@
               <label for="model-provider">Provider</label>
               <select id="model-provider"><option value="">All providers</option></select>
             </div>
-            <label class="check-field"><input id="multi-only" type="checkbox"> Multi-provider only (2+)</label>
+            <div class="field page-size-field">
+              <label for="page-size">Show</label>
+              <select id="page-size">
+                <option value="50">50</option>
+                <option value="100" selected>100</option>
+                <option value="9999">All</option>
+              </select>
+            </div>
+            <label class="check-field"><input id="multi-only" type="checkbox"> Multi-provider (2+)</label>
+            <label class="check-field"><input id="show-excluded" type="checkbox"> Show excluded</label>
           </div>
 
           <div id="model-count" class="count muted" aria-live="polite"></div>
@@ -233,6 +243,7 @@
         <div class="chip-bar" id="prov-chips" role="tablist" aria-label="Provider categories">
           <button type="button" class="chip active" data-cat="all">All free</button>
           <button type="button" class="chip" data-cat="active">Active</button>
+          <button type="button" class="chip" data-cat="uncensored">Uncensored Free</button>
           <button type="button" class="chip" data-cat="major">Top Free APIs</button>
           <button type="button" class="chip" data-cat="aggregator">Free-Alias Aggregators</button>
           <button type="button" class="chip" data-cat="keyless">No-Key (Anon)</button>
@@ -365,6 +376,7 @@
     </div>
   </main>
 
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
   <footer>Open LLM Router · Strictly-free local gateway · Pure Go + Alpine.js</footer>
 </body>
 </html>

@@ -21,9 +21,19 @@
   const fmtNano = (v) => fmtMs(v / 1e6);
   const fmtPct = (v) => (Number.isFinite(v) && v >= 0 && v <= 1 ? (100 * v).toFixed(1) + "%" : "—");
 
+  const savedTab = () => {
+    try {
+      const t = window.sessionStorage.getItem("olr_tab");
+      if (["models", "modes", "providers", "connect", "activity"].includes(t)) return t;
+    } catch (_) {}
+    return "models";
+  };
+  const persistTab = (t) => {
+    try { window.sessionStorage.setItem("olr_tab", t); } catch (_) {}
+  };
   let navController = null;
   const navState = () => ({
-    page: "models",
+    page: savedTab(),
     get models() { return this.page === "models"; },
     get modes() { return this.page === "modes"; },
     get providers() { return this.page === "providers"; },
@@ -39,11 +49,11 @@
     get providersCurrent() { return this.providers ? "page" : "false"; },
     get connectCurrent() { return this.connect ? "page" : "false"; },
     get activityCurrent() { return this.activity ? "page" : "false"; },
-    goModels() { this.page = "models"; },
-    goModes() { this.page = "modes"; },
-    goProviders() { this.page = "providers"; },
-    goConnect() { this.page = "connect"; },
-    goActivity() { this.page = "activity"; },
+    goModels() { this.page = "models"; persistTab("models"); },
+    goModes() { this.page = "modes"; persistTab("modes"); },
+    goProviders() { this.page = "providers"; persistTab("providers"); },
+    goConnect() { this.page = "connect"; persistTab("connect"); },
+    goActivity() { this.page = "activity"; persistTab("activity"); },
     init() { navController = this; },
   });
   document.addEventListener("alpine:init", () => window.Alpine.data("navigation", navState));
@@ -60,14 +70,21 @@
   let editorModels = [];
   let playController = null;
   let refreshTimer;
-  const PAGE_SIZE = 35;
+  let toastTimer;
   const requests = new Set();
 
   function tell(msg, bad = false) {
-    const node = $("notice");
-    node.textContent = msg || "";
-    node.classList.toggle("bad", bad);
-    node.hidden = !msg;
+    const toast = $("toast");
+    clearTimeout(toastTimer);
+    if (!msg) {
+      toast.hidden = true;
+      toast.textContent = "";
+      return;
+    }
+    toast.textContent = msg;
+    toast.classList.toggle("bad", bad);
+    toast.hidden = false;
+    toastTimer = setTimeout(() => { toast.hidden = true; }, bad ? 7000 : 3800);
   }
 
   function setConnected(on) {
@@ -182,6 +199,37 @@
     const tagF = $("model-tag").value;
     const provF = provFilter.value;
     const multiOnly = $("multi-only").checked;
+    const showExcluded = $("show-excluded").checked;
+    const pageSize = Number($("page-size").value) || 100;
+
+    if (showExcluded) {
+      const excl = arr(state?.snapshot?.offerings).filter((o) => {
+        if (o.tier === "verified_free") return false;
+        if (provF && o.provider_id !== provF) return false;
+        if (q && !(o.model_id.toLowerCase().includes(q) || o.provider_id.toLowerCase().includes(q) || (o.reason || "").toLowerCase().includes(q))) return false;
+        return true;
+      });
+      $("model-count").textContent = excl.length + " excluded / non-free offerings";
+      $("page-label").textContent = "Page 1 / 1";
+      $("prev").disabled = true;
+      $("next").disabled = true;
+      const tbody = $("models-body");
+      if (!excl.length) {
+        const tr = el("tr"), td = el("td", "No excluded models match.", "empty");
+        td.colSpan = 4; tr.append(td); tbody.replaceChildren(tr); return;
+      }
+      const frag = document.createDocumentFragment();
+      for (const o of excl.slice(0, pageSize)) {
+        const tr = el("tr");
+        tr.append(el("td", o.model_id, "model-id"));
+        const tdT = el("td"); tdT.append(badge(o.tier || "excluded", "bad")); tr.append(tdT);
+        const tdP = el("td"); tdP.append(badge(o.provider_id)); tr.append(tdP);
+        tr.append(el("td", o.reason || "Excluded"));
+        frag.append(tr);
+      }
+      tbody.replaceChildren(frag);
+      return;
+    }
 
     const rows = gm.filter((m) => {
       if (multiOnly && m.provider_count < 2) return false;
@@ -205,9 +253,9 @@
       return a.canonical_id.localeCompare(b.canonical_id);
     });
 
-    const pages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
+    const pages = Math.max(1, Math.ceil(rows.length / pageSize));
     modelPage = Math.max(0, Math.min(modelPage, pages - 1));
-    const slice = rows.slice(modelPage * PAGE_SIZE, (modelPage + 1) * PAGE_SIZE);
+    const slice = rows.slice(modelPage * pageSize, (modelPage + 1) * pageSize);
 
     $("model-count").textContent = rows.length + " grouped model" + (rows.length === 1 ? "" : "s") + (pol.pinned.length ? " · " + pol.pinned.length + " pinned in auto" : "");
     $("page-label").textContent = "Page " + (modelPage + 1) + " / " + pages;
@@ -228,9 +276,15 @@
       const id = m.canonical_id;
       const tr = el("tr");
 
-      // Column 1: Model ID + context + tags
+      // Column 1: Model ID (click to copy) + context + tags
       const tdModel = el("td");
-      tdModel.append(el("div", id, "model-id"));
+      const idBtn = el("button", id, "model-id-btn");
+      idBtn.type = "button";
+      idBtn.title = "Click to copy model ID";
+      idBtn.addEventListener("click", async () => {
+        try { await navigator.clipboard.writeText(id); tell("Copied " + id); } catch (_) { tell("Copy unavailable", true); }
+      });
+      tdModel.append(idBtn);
       const capsRow = el("div", undefined, "caps-row");
       if (m.max_context > 0) capsRow.append(badge(Math.round(m.max_context / 1024) + "K"));
       for (const t of arr(m.tags)) {
@@ -510,7 +564,8 @@
     const q = ($("prov-search").value || "").trim().toLowerCase();
     const filtered = providersList.filter((p) => {
       if (activeCategory === "active" && !p.enabled) return false;
-      if (activeCategory !== "all" && activeCategory !== "active" && p.category !== activeCategory) return false;
+      if (activeCategory === "uncensored" && !p.has_uncensored) return false;
+      if (activeCategory !== "all" && activeCategory !== "active" && activeCategory !== "uncensored" && p.category !== activeCategory) return false;
       if (q && !(p.name.toLowerCase().includes(q) || p.id.toLowerCase().includes(q) || (p.free_note || "").toLowerCase().includes(q))) return false;
       return true;
     });
@@ -553,12 +608,16 @@
       else if (p.enabled && p.authorized) badges.append(badge(p.error && p.error !== "disabled" ? "Sync issue" : "Ready", p.error && p.error !== "disabled" ? "warn" : "strong"));
       else if (p.enabled && !p.authorized) badges.append(badge("Key needed", "warn"));
       else badges.append(badge("Disabled"));
+      if (p.has_uncensored) badges.append(badge("Uncensored", "uncensored"));
       if (p.keyless) badges.append(badge("No key"));
       else if (p.key_source === "env") badges.append(badge("Key: ENV", "strong"));
       else if (p.key_source === "ui") badges.append(badge("Key: Saved", "good"));
       card.append(head, badges);
 
-      if (p.error && p.error !== "disabled" && p.enabled) card.append(el("div", p.error, "prov-err"));
+      if (p.error && p.error !== "disabled" && p.enabled) {
+        const hint = p.error.includes("401") ? " — check or regenerate your API key." : "";
+        card.append(el("div", p.error + hint, "prov-err"));
+      }
 
       if (p.requires_base_url) {
         const row = el("div", undefined, "prov-actions");
@@ -584,8 +643,15 @@
         saveBtn.addEventListener("click", async () => {
           const val = keyIn.value.trim();
           if (!val) { tell("Paste an API key first.", true); return; }
+          saveBtn.disabled = true;
+          saveBtn.textContent = "Syncing…";
           keyIn.value = "";
-          await updateProvider(p.id, { api_key: val, enabled: true, sync: true });
+          try {
+            await updateProvider(p.id, { api_key: val, enabled: true, sync: true });
+          } finally {
+            saveBtn.disabled = false;
+            saveBtn.textContent = "Save & Sync";
+          }
         });
         row.append(keyIn, saveBtn);
         if (p.key_source === "ui") {
@@ -780,6 +846,7 @@
     state = null;
     providersList = [];
     autoModesList = [];
+    try { window.sessionStorage.removeItem("olr_token"); } catch (_) {}
     clearInterval(refreshTimer);
     for (const c of requests) c.abort();
     requests.clear();
@@ -789,16 +856,17 @@
     setConnected(false);
   }
 
-  // Event wiring
-  $("auth-form").addEventListener("submit", async (e) => {
-    e.preventDefault();
-    const val = $("token").value.trim();
-    if (!val) return;
+  $("toast").addEventListener("click", () => tell(""));
+
+  async function tryConnect(val, persist) {
     $("connect").disabled = true;
     $("auth-error").textContent = "";
     token = val;
     try {
       await api("/admin/state");
+      if (persist) {
+        try { window.sessionStorage.setItem("olr_token", val); } catch (_) {}
+      }
       setConnected(true);
       $("token").value = "";
       await refreshAll(false);
@@ -806,11 +874,26 @@
       refreshTimer = setInterval(() => refreshAll(true), 20000);
     } catch (err) {
       token = "";
+      try { window.sessionStorage.removeItem("olr_token"); } catch (_) {}
       $("auth-error").textContent = err.status === 401 ? "Invalid access token." : err.message;
     } finally {
       $("connect").disabled = false;
     }
+  }
+
+  // Event wiring
+  $("auth-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const val = $("token").value.trim();
+    if (!val) return;
+    await tryConnect(val, $("remember-tab").checked);
   });
+
+  // Auto-restore tab-scoped session on reload
+  try {
+    const stored = window.sessionStorage.getItem("olr_token");
+    if (stored) tryConnect(stored, true);
+  } catch (_) {}
 
   $("disconnect").addEventListener("click", () => lock());
   $("refresh").addEventListener("click", () => refreshAll(false));
@@ -829,7 +912,7 @@
     }
   });
 
-  for (const id of ["model-search", "model-tier", "model-tag", "model-provider", "multi-only"]) {
+  for (const id of ["model-search", "model-tier", "model-tag", "model-provider", "page-size", "multi-only", "show-excluded"]) {
     $(id).addEventListener(id === "model-search" ? "input" : "change", () => {
       modelPage = 0;
       renderModels();

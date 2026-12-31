@@ -55,6 +55,7 @@ func (g *Gateway) listProviders(w http.ResponseWriter, r *http.Request) {
 			"requires_base_url": b.BaseURL == "",
 			"api_key_env":       b.APIKeyEnv,
 			"keyless":           b.Keyless,
+			"has_uncensored":    b.HasUncensored,
 			"discovery":         b.Discovery,
 			"enabled":           cfg.EffectiveEnabled(),
 			"authorized":        cfg.Authorized(),
@@ -109,6 +110,10 @@ func (g *Gateway) updateProvider(w http.ResponseWriter, r *http.Request) {
 			ov.APIKey = ""
 		} else if in.APIKey != nil {
 			k := strings.TrimSpace(*in.APIKey)
+			if len(k) > 7 && strings.EqualFold(k[:7], "Bearer ") {
+				k = strings.TrimSpace(k[7:])
+			}
+			k = strings.Trim(k, `"'`)
 			if k != "" {
 				ov.APIKey = k
 			}

@@ -111,10 +111,10 @@ func builtinAutoModes(policy RoutingPolicy) []AutoMode {
 		{
 			ID:           "uncensored",
 			Name:         "Uncensored & Unrestricted",
-			Description:  "Routes to uncensored, abliterated, Venice, Dolphin, Hermes & creative roleplay free models.",
+			Description:  "Routes to uncensored, abliterated, obliterated, heretic, Venice, Dolphin, Hermes & roleplay free models.",
 			Builtin:      true,
 			Strategy:     "quality",
-			IncludeTerms: []string{"dolphin", "venice", "hermes", "uncensored", "abliterated", "stheno", "euryale", "nevoria", "sapphira", "magnum", "mythomax", "midnight", "rocinante", "violet-lotus", "lumimaid", "noromaid", "unfiltered"},
+			IncludeTerms: slices.Clone(catalog.UncensoredKeywords),
 		},
 	}
 }

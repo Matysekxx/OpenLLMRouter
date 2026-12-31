@@ -54,4 +54,15 @@ func TestModelTags(t *testing.T) {
 	if !slices.Contains(visTags, "vision") {
 		t.Fatalf("unexpected tags for gemma-4: %v", visTags)
 	}
+	for _, id := range []string{
+		"foo/bar-obliterated",
+		"foo/bar-abliterated",
+		"qwen3.5-35b-heretic-v2",
+		"gemma-4-26b-a4b-it-darksoul:free",
+		"gemma-4-26b-a4b-it-chimerax:free",
+	} {
+		if !slices.Contains(ModelTags(id, core.Capabilities{}), "uncensored") {
+			t.Fatalf("expected uncensored tag for %q", id)
+		}
+	}
 }

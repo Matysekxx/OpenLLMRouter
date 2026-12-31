@@ -608,7 +608,7 @@ func classifyPublishedPrice(p core.ProviderConfig, item modelItem, o *core.Offer
 	// Preserve meta-routers in the dashboard, do not route them as pinned checkpoints.
 	// When NormalizeModels is enabled (production auto mode), allow rolling ~*:free aliases.
 	isMetaRouter := item.ID == "openrouter/free" || item.ID == "kilo-auto/free" || item.ID == "orcarouter/free"
-	isRolling := isPresent(item.AutoRouting) || isPresent(item.Router) || isPresent(item.AliasTarget) || (strings.HasPrefix(item.ID, "~") && !p.NormalizeModels)
+	isRolling := isPresent(item.AutoRouting) || isPresent(item.Router) || (isPresent(item.AliasTarget) && !p.NormalizeModels) || (strings.HasPrefix(item.ID, "~") && !p.NormalizeModels)
 	if isMetaRouter || isRolling {
 		o.Reason = "zero-priced virtual or rolling alias; excluded from pinned-checkpoint routing"
 		return
@@ -815,6 +815,9 @@ func (m *Manager) fetchModels(ctx context.Context, p core.ProviderConfig) ([]mod
 		body, readErr := io.ReadAll(io.LimitReader(resp.Body, maxPageSize+1))
 		_ = resp.Body.Close()
 		if resp.StatusCode == 401 || resp.StatusCode == 403 || resp.StatusCode == 402 {
+			if msg := extractUpstreamError(body); msg != "" {
+				return nil, fmt.Errorf("authorization unavailable: model listing status %d (%s)", resp.StatusCode, msg)
+			}
 			return nil, fmt.Errorf("authorization unavailable: model listing status %d", resp.StatusCode)
 		}
 		if resp.StatusCode < 200 || resp.StatusCode >= 300 {
@@ -885,4 +888,29 @@ func (m *Manager) fetchModels(ctx context.Context, p core.ProviderConfig) ([]mod
 }
 func sameOrigin(base, next *url.URL) bool {
 	return base.Scheme == next.Scheme && strings.EqualFold(base.Host, next.Host) && next.User == nil && next.Fragment == ""
+}
+
+func extractUpstreamError(body []byte) string {
+	var parsed struct {
+		Error struct {
+			Message string `json:"message"`
+		} `json:"error"`
+		Message string `json:"message"`
+		Detail  string `json:"detail"`
+	}
+	if err := json.Unmarshal(body, &parsed); err != nil {
+		return ""
+	}
+	msg := parsed.Error.Message
+	if msg == "" {
+		msg = parsed.Message
+	}
+	if msg == "" {
+		msg = parsed.Detail
+	}
+	msg = strings.ReplaceAll(strings.ReplaceAll(strings.TrimSpace(msg), "\r", " "), "\n", " ")
+	if len(msg) > 140 {
+		msg = msg[:140] + "…"
+	}
+	return msg
 }
