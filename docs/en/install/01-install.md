@@ -4,34 +4,7 @@
 
 [← Back to README](../README.md) · [Documentation index](../README.md)
 
-Everything about getting OpenLLMRouter running: the one-liner, Docker Compose, local development, declarative config, production builds, the desktop app, where your data lives, and how to reset a password, read the logs, or uninstall.
-
-- [Quick start (one-liner)](#quick-start-one-liner)
-- [Docker Compose](#docker-compose)
-- [Local development](#local-development)
-- [Declarative startup config](#declarative-startup-config)
-- [Docker image & operations](#docker-image--operations)
-- [Desktop app](#desktop-app)
-- [Credentials and where your data lives](#credentials-and-where-your-data-lives)
-- [FAQ: passwords, logs, uninstall](#faq-passwords-logs-uninstall)
-
-## Quick start (one-liner)
-
-Docker required — sets up `~/openllmrouter`, generates an encryption key, pulls the image, and starts the container:
-
-```bash
-curl -fsSL http://localhost:3001 | bash
-```
-
-Prefer to read before you pipe to bash? [The script is here](http://localhost:3001). Re-running it is safe: your `.env` (and encryption key) is preserved and the container updates to `:latest`. Override the defaults with `OPENLLMROUTER_DIR`, `PORT`, or `HOST_BIND` env vars.
-
-On Windows, the easiest path is the desktop app from the **[Microsoft Store](https://apps.microsoft.com/detail/9PBN6G8K2B7F)** (signed, so Smart App Control allows it, and updated by the Store), or the unsigned **[`.exe` installer from Releases](https://github.com/openllmrouter/openllmrouter/releases/latest)** ([below](#desktop-app)); the Docker steps work in WSL or any bash shell.
-
-On Android, see the experimental [Termux installation guide](02-android-termux.md). It uses Node's built-in SQLite driver and does not require the Android NDK.
-
-Open http://localhost:3001, add your provider keys on the **Keys** page, reorder the **Fallback Chain** to taste, and grab your unified API key from the **Keys** page header. That unified key is what you point your OpenAI SDK at.
-
-Your install keeps itself updated from the signed catalog feed. The current full catalog is listed at [localhost:3001/models](http://localhost:3001).
+See the [quick start](../../../README.md#quick-start) and [catalog guide](../architecture/05-catalog-sync.md).
 
 ## Docker Compose
 
@@ -41,8 +14,8 @@ Runs the API and dashboard together on port 3001 and persists SQLite in a named 
 
 *On macOS / Linux (Bash):*
 ```bash
-git clone https://github.com/openllmrouter/openllmrouter.git
-cd openllmrouter
+git clone https://github.com/Matysekxx/OpenLLMRouter.git
+cd OpenLLMRouter
 
 # Generate an encryption key for at-rest key storage
 ENCRYPTION_KEY="$(openssl rand -hex 32)"
@@ -53,8 +26,8 @@ docker compose up -d
 
 *On Windows (PowerShell):*
 ```powershell
-git clone https://github.com/openllmrouter/openllmrouter.git
-cd openllmrouter
+git clone https://github.com/Matysekxx/OpenLLMRouter.git
+cd OpenLLMRouter
 
 $Bytes = New-Object Byte[] 32
 [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($Bytes)
@@ -90,8 +63,8 @@ docker compose up -d
 
 *On macOS / Linux (Bash):*
 ```bash
-git clone https://github.com/openllmrouter/openllmrouter.git
-cd openllmrouter
+git clone https://github.com/Matysekxx/OpenLLMRouter.git
+cd OpenLLMRouter
 npm install
 ENCRYPTION_KEY="$(node -e 'console.log(require("crypto").randomBytes(32).toString("hex"))')"
 printf "ENCRYPTION_KEY=%s\nPORT=3001\n" "$ENCRYPTION_KEY" > .env
@@ -100,8 +73,8 @@ npm run dev
 
 *On Windows (PowerShell):*
 ```powershell
-git clone https://github.com/openllmrouter/openllmrouter.git
-cd openllmrouter
+git clone https://github.com/Matysekxx/OpenLLMRouter.git
+cd OpenLLMRouter
 npm install
 $ENCRYPTION_KEY = node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
 "ENCRYPTION_KEY=$ENCRYPTION_KEY`nPORT=3001" | Out-File -Encoding utf8 .env
@@ -170,7 +143,7 @@ node server/dist/index.js     # server + dashboard both served on :3001
 ## Declarative startup config
 
 For repeatable Docker/server installs, OpenLLMRouter can apply a JSON config on
-every boot. Set `FREEAPI_CONFIG_PATH=/path/to/localhost:3001nfig.json` or put the
+every boot. Set `FREEAPI_CONFIG_PATH=/path/to/config.json` or put the
 same JSON in `FREEAPI_CONFIG_JSON`. The config is idempotent: existing keys,
 custom providers, model edits, fallback rows, and routing settings are updated
 instead of duplicated.
@@ -178,7 +151,6 @@ instead of duplicated.
 ```json
 {
   "admin": { "email": "ops@example.com", "password": "change-me-min-8-chars" },
-  "license": "premium license key from localhost:3001",
   "keys": [
     { "platform": "groq", "key": "gsk_...", "label": "main" },
     { "platform": "google", "key": "AIza...", "enabled": true }
@@ -219,15 +191,7 @@ Two optional top-level fields cover first-run provisioning:
   listener starts, an `admin` entry also closes the unauthenticated
   first-run setup window entirely: no setup code is minted and
   `POST /api/auth/setup` answers 409 from the first request on.
-- **`license`** is a Premium key from localhost:3001. It is validated against
-  the license service before being stored — the same contract as the
-  dashboard's Premium page — then a live-tier catalog sync starts right away.
-  Activation runs in the background so an unreachable license service never
-  delays boot; a stored key identical to the configured one short-circuits
-  before any network call, and a changed key re-activates (rotation).
-
-The config carries plaintext secrets (provider keys, the admin password, the
-license key), so protect the file or env value exactly like `ENCRYPTION_KEY`.
+The config carries plaintext secrets (provider keys, the admin password), so protect the file or env value exactly like `ENCRYPTION_KEY`.
 
 If two custom endpoints serve the same model id, add `"endpoint"` to a `models`
 or `fallback` entry to say which one you mean — the endpoint's URL, or the short
@@ -252,85 +216,9 @@ endpoint, or a key entry for a platform that needs a key but has none. Each
 skipped entry writes a `[config]` warning to the server log, so check the log
 after you change the config.
 
-## Docker image & operations
+## Updates
 
-OpenLLMRouter publishes a single production image that contains the Express server and the built React dashboard:
-
-```bash
-docker pull openllmrouter:latest   # or pin a release, e.g. :v1.2.3
-```
-
-The image is multi-arch (`linux/amd64` + `linux/arm64`, so it runs on a Raspberry Pi). Published tags: `latest` (the newest release), `main` (the default branch), `v*.*.*` (git release tags), and `sha-<commit>`.
-
-The included `docker-compose.yml` is the recommended install path:
-
-```bash
-docker compose up -d
-docker compose logs -f openllmrouter
-```
-
-**Updating:** `docker compose pull && docker compose up -d` (your volume and `.env` carry over). To update from the dashboard instead, set `WATCHTOWER_TOKEN` in `.env` (e.g. `openssl rand -hex 32`) and start with the opt-in profile:
-
-```bash
-docker compose --profile autoupdate up -d
-```
-
-**⋯ → Check for updates** then shows **Update now** when a newer release exists: a [Watchtower](https://github.com/nicholas-fedor/watchtower) sidecar pulls the image and recreates the `openllmrouter` container, and the dashboard reloads when it is back. Watchtower runs with only its token-protected update endpoint, never updates on a schedule, publishes no port and only touches the `openllmrouter` container — but it mounts the Docker socket, which is root-equivalent on the host, so the profile stays off unless you start it.
-
-By default the container's port is bound to `127.0.0.1` (localhost only). To reach the dashboard/API from another machine on your network, publish it on all interfaces with `HOST_BIND=0.0.0.0 docker compose up -d` — only on a trusted LAN, since the proxy is single-user.
-
-Plain HTTP over a LAN address works as-is: the security headers that only apply to HTTPS (`upgrade-insecure-requests`, `Cross-Origin-Opener-Policy`, `Origin-Agent-Cluster`) are emitted only when the request actually arrived over TLS — or over loopback, which browsers already treat as a secure context. Behind an HTTPS reverse proxy they come back on automatically, as long as the proxy forwards `X-Forwarded-Proto`. `CSP_UPGRADE_INSECURE_REQUESTS=true|false` overrides the upgrade directive if your setup needs it.
-
-SQLite data is stored in the `openllmrouter-data` volume at `/app/server/data`.
-Keep the same `.env` `ENCRYPTION_KEY` and volume when upgrading, because
-provider keys are encrypted at rest. If your host only persists a specific
-directory, set `FREEAPI_DB_PATH=/that/path/openllmrouter.db`.
-
-On hosts with ephemeral disks, configure an encrypted backup target:
-
-```env
-FREEAPI_DB_BACKUP_PATH=/app/server/data/openllmrouter.db.backup
-# or:
-FREEAPI_DB_BACKUP_URL=https://example.com/openllmrouter.db.backup
-FREEAPI_DB_BACKUP_TOKEN=optional-bearer-token
-FREEAPI_DB_BACKUP_KEY=64-char-hex-backup-key
-FREEAPI_DB_BACKUP_INTERVAL_MS=300000
-```
-
-When the database file is missing at startup, OpenLLMRouter restores the backup
-before migrations run. While the server is running it uploads a fresh encrypted
-backup periodically. If `FREEAPI_DB_BACKUP_KEY` is omitted, the app uses
-`ENCRYPTION_KEY` for the backup envelope too.
-
-More Docker operations and examples live in [docker/README.md](../../../docker/README.md).
-
-## Desktop app
-
-A native menu-bar app lives in [`desktop/`](../../../desktop): the entire router +
-dashboard running locally from your tray, with a glass popover showing live
-request stats.
-
-![OpenLLMRouter desktop app](../../../repo-assets/desktop.png)
-
-**[Get it from the Microsoft Store](https://apps.microsoft.com/detail/9PBN6G8K2B7F)** on Windows, or **[download from Releases](https://github.com/openllmrouter/openllmrouter/releases/latest)** — the macOS `.dmg`, the Windows `OpenLLMRouter-Setup-<version>.exe` installer and the portable `OpenLLMRouter-<version>-win.zip` are built and attached to every release by the [`desktop-release`](../../../.github/workflows/desktop-release.yml) workflow. If the Store won't install it, use the `.exe` or the `.zip` (unzip and run `OpenLLMRouter.exe`); both are unsigned, so Windows SmartScreen or Defender may warn you. See [Windows security warnings and download verification](04-windows-warnings.md) to verify the SHA-256 hash before you run or restore a download. Or build it from this repo in a few minutes:
-
-**Mac downloads:** choose `arm64` for Apple Silicon or `x64` for Intel. Both require macOS 12 Monterey or later and include DMG and ZIP downloads.
-
-**Updating:** the installed app updates itself on macOS, on Windows (the `Setup` installer) and from the Linux AppImage. **⋯ → Check for updates** (or the tray's **Check for Updates…**) downloads the new release and offers **Restart to update**; a full database backup, listed as *Pre-update* on the Backups page, is written before it installs. With **Automatic update check** on, new releases download in the background and install on the next restart or quit; the app never restarts on its own. The Linux `.deb`/`.rpm`/`.tar.xz` and the portable Windows `.zip` update by downloading the new release. The Microsoft Store build never updates itself: the Store installs each update, and the update dialog points to the Store.
-
-> **Note for Windows users building from source:** Building the desktop app requires compiling native SQLite modules for Electron. You must have [Visual Studio Build Tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/) installed (specifically the "Desktop development with C++" workload) and Python installed before running `npm install`.
-
-```bash
-npm install
-npm install --prefix desktop  # install desktop dependencies
-npm run desktop:dist          # macOS  → desktop/dist-electron/OpenLLMRouter-…-macos-arm64.dmg
-npm run desktop:dist:mac:x64  # Intel Mac → desktop/dist-electron/OpenLLMRouter-…-macos-x64.dmg
-npm run desktop:dist:win      # Windows → "desktop/dist-electron/OpenLLMRouter-Setup-….exe"
-```
-
-> Locally built apps are unsigned, so Windows SmartScreen may warn on first run
-> ("More info" → "Run anyway"); the macOS build launches without Gatekeeper prompts.
-> Full instructions in [desktop/README.md](../../../desktop/README.md).
+Build from this checkout with `docker compose up --build -d`. Preserve the volume and encryption key. See the [backup guide](../deployment/02-updates-and-backup.md).
 
 ## Credentials and where your data lives
 

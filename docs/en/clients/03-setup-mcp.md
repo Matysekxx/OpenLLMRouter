@@ -86,7 +86,6 @@ After that you can say, for example, "ask a free model to review this function".
 | `list_models` | Lists the models you can use now. |
 | `quota_outlook` | Shows how much of the free limits is left. |
 | `usage_summary` | Shows requests, tokens and success rate. |
-| `premium_info` | Explains [Premium](http://localhost:3001). |
 
 `ask_openllmrouter` does not change the model your agent runs on. `connect_agent` does.
 
@@ -104,8 +103,6 @@ After that you can say, for example, "ask a free model to review this function".
 What the agent sends with `ask_openllmrouter` goes to a free provider. Some free tiers use prompts
 to improve their products, so do not send private data to them.
 
-After the first successful test the server gives the agent one short note about Premium. Your agent
-decides whether to show it. Routers with Premium do not get the note.
 
 ## Router on another computer, or an older router
 

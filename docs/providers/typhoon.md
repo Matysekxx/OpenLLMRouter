@@ -22,9 +22,7 @@ This integration covers chat and transcription only. Live-tested on 2026-10-07:
 OCR is intentionally excluded. The older `typhoon-v2.1-12b-instruct` still
 appears in documentation but returned `400: Model not found` during testing.
 
-Model rows are published only through the signed hosted catalog. No migration,
-bundled seed, or automatic model discovery bypasses the existing Premium-now /
-Free-after-30-days gate. Older app versions must update to recognize Typhoon.
+Check **Provider inventory** for models available to your account. Only eligible free chat models are registered automatically.
 
 Key validation deliberately requests a nonexistent model against the chat
 endpoint: the public `/models` endpoint cannot validate a key. Live controls

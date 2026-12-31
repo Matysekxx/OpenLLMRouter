@@ -36,13 +36,13 @@ Get-FileHash .\OpenLLMRouter-Setup-<version>.exe -Algorithm SHA256
 ```
 
 3. 将输出与该版本的官方哈希比对（不区分大小写），可以从以下任一来源获取：
-   - [GitHub Release 页面](https://github.com/openllmrouter/openllmrouter/releases) 中的 **SHA-256 checksums** 小节。
+   - [GitHub Release 页面](https://github.com/Matysekxx/OpenLLMRouter/releases) 中的 **SHA-256 checksums** 小节。
    - Release 附件中的 `SHA256SUMS.txt`。
    - GitHub API 返回的 `digest` 字段：`https://api.github.com/repos/openllmrouter/openllmrouter/releases/tags/v<version>`。
 
 所有官方发布文件均由公开的 [`desktop-release.yml`](../../../.github/workflows/desktop-release.yml) GitHub Actions 工作流直接从对应标签源码构建。
 
-**如果哈希不一致，请勿运行该文件。** 请删除它，并仅从官方 [GitHub Releases](https://github.com/openllmrouter/openllmrouter/releases) 或 [Microsoft Store](https://apps.microsoft.com/detail/9PBN6G8K2B7F) 重新下载。
+**如果哈希不一致，请勿运行该文件。** 请删除它，并仅从官方 [GitHub Releases](https://github.com/Matysekxx/OpenLLMRouter/releases) 或 [Microsoft Store](https://apps.microsoft.com/detail/9PBN6G8K2B7F) 重新下载。
 
 ## 第二步：运行或恢复应用（仅在哈希一致后操作）
 

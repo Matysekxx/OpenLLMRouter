@@ -33,7 +33,7 @@ Because the named-chain rows come from `profile_models` (not the global `fallbac
 
 ## Catalog sync and curated chains
 
-A profile created on the dashboard defaults to **"Start empty"** — its `profile_models` set begins empty, and it opts out of catalog-sync backfill. A profile created without `empty: true` (the `POST /api/profiles` default) copies the default chain (or `sourceProfileId`) and gets `auto_include_new_models = 1`. This is the whole point of a named chain: the operator hand-picks "these three models, in this order" and the gateway stops guessing.
+A profile created on the dashboard defaults to **"Start empty"** — its `profile_models` set begins empty, and it opts out of automatic model registration. A profile created without `empty: true` (the `POST /api/profiles` default) copies the default chain (or `sourceProfileId`) and gets `auto_include_new_models = 1`. This is the whole point of a named chain: the operator hand-picks "these three models, in this order" and the gateway stops guessing.
 
 The `profiles.auto_include_new_models` flag (`b3bf20f`) controls the exception:
 

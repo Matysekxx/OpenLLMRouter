@@ -4,36 +4,7 @@
 
 让 Docker 部署保持最新、保护 SQLite 数据卷，并用声明式配置让安装可复现。
 
-- [升级容器](#升级容器)
-- [仪表盘更新检查器（#635 / #703）](#仪表盘更新检查器635--703)
-- [备份 SQLite 数据卷](#备份-sqlite-数据卷)
-- [声明式配置与目录控制项（#f4cd7b4）](#声明式配置与目录控制项f4cd7b4)
-
-## 升级容器
-
-跟踪 `:latest`（或固定到某个发布标签），在新镜像上重建容器：
-
-```bash
-docker compose pull && docker compose up -d
-```
-
-任何升级都要守住两条不变量：
-
-1. **保持同一个 `.env` 的 `ENCRYPTION_KEY`。** 提供方密钥是静态加密的；换了密钥，所有已存密钥都无法解密。见 [../env/02-security-and-keys.md](../env/02-security-and-keys.md)。
-2. **保持同一个数据卷**（`openllmrouter-data`，位于 `/app/server/data`）。迁移在每次启动时幂等地执行。
-
-仪表盘的更新对话框会为 Docker 安装显示这条确切的命令（见下文）。
-
-## 仪表盘更新检查器（#635 / #703）
-
-仪表盘只有一个更新入口，即更新对话框（**⋯ → 检查更新**）：它报告当前运行的版本以及是否有更新的版本，并且——当安装方式是 Docker 时——打印 `docker compose pull && docker compose up -d` 升级命令（在 `autoupdate` Compose profile 运行时则显示 **立即更新** 按钮）。相关的控制项：
-
-| 变量 | 默认值 | 用途 |
-| --- | --- | --- |
-| `OPENLLMROUTER_UPDATE_CHECK` | 启用 | 设为 `off` 可关闭检查器，并阻止 Git 发现和对外发出的更新检查请求。这也会一并关掉自动版本提醒——一个独立的仪表盘设置项（更新对话框中的 **自动检查更新** 开关），在被打开之前始终保持关闭。 |
-| `OPENLLMROUTER_UPDATE_GITHUB_TOKEN` | 空（匿名检查） | 仅用于对 GitHub 做更新检查的可选令牌。只有在需要更高限额时才使用窄权限令牌；通用的 `GITHUB_TOKEN` 值会被有意忽略。 |
-
-两个构建层面的事实支撑着版本显示：`OPENLLMROUTER_INSTALL_METHOD=docker` 告诉服务器该建议哪条升级路径；runtime 镜像还会复制 `desktop/package.json` ——发布版本号就住在那里，因为 `server/package.json` 跟踪的是工作区版本——作为一个约 400 字节的清单，让容器安装能报出自己的版本（#703）。
+更新源码后执行 `docker compose up --build -d`，保留数据卷和加密密钥。
 
 ## 备份 SQLite 数据卷
 
@@ -65,7 +36,7 @@ docker run --rm -v openllmrouter-data:/data -v "$PWD":/backup alpine \
 
 ## 声明式配置与目录控制项（#f4cd7b4）
 
-对需要可复现的 Docker/服务器安装，OpenLLMRouter 可以在每次启动时应用一份 JSON 配置。设置 `FREEAPI_CONFIG_PATH=/path/to/localhost:3001nfig.json`，或者把同样的 JSON 内联进 `FREEAPI_CONFIG_JSON`。应用过程是幂等的：已有的密钥、自定义提供方、模型编辑、回退行和路由设置都会被更新而不是重复添加，且发生在每次启动的迁移之后。
+对需要可复现的 Docker/服务器安装，OpenLLMRouter 可以在每次启动时应用一份 JSON 配置。设置 `FREEAPI_CONFIG_PATH=/path/to/config.json`，或者把同样的 JSON 内联进 `FREEAPI_CONFIG_JSON`。应用过程是幂等的：已有的密钥、自定义提供方、模型编辑、回退行和路由设置都会被更新而不是重复添加，且发生在每次启动的迁移之后。
 
 ```json
 {

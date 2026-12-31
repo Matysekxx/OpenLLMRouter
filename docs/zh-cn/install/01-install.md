@@ -2,36 +2,7 @@
 
 # 安装与部署
 
-[← 返回 README](../README.md) · [文档索引](../README.md)
-
-把 OpenLLMRouter 跑起来所需的一切：一行命令、Docker Compose、本地开发、声明式配置、生产构建、桌面应用、你的数据存放在哪里，以及如何重置密码、查看日志或卸载。
-
-- [快速开始（一行命令）](#快速开始一行命令)
-- [Docker Compose](#docker-compose)
-- [本地开发](#本地开发)
-- [声明式启动配置](#声明式启动配置)
-- [Docker 镜像与运维](#docker-镜像与运维)
-- [桌面应用](#桌面应用)
-- [凭据与数据存放位置](#凭据与数据存放位置)
-- [常见问题：密码、日志、卸载](#常见问题密码日志卸载)
-
-## 快速开始（一行命令）
-
-需要 Docker。它会建好 `~/openllmrouter`、生成加密密钥、拉取镜像并启动容器：
-
-```bash
-curl -fsSL http://localhost:3001 | bash
-```
-
-不放心直接管道给 bash？[脚本在这里](http://localhost:3001)。重复执行是安全的：你的 `.env`（以及加密密钥）会被保留，容器会更新到 `:latest`。可以用 `OPENLLMROUTER_DIR`、`PORT` 或 `HOST_BIND` 环境变量覆盖默认值。
-
-在 Windows 上，最省事的方式是 **[Microsoft Store](https://apps.microsoft.com/detail/9PBN6G8K2B7F)** 里的桌面应用（已签名，因此智能应用控制会放行，并由 Store 负责更新），或者未签名的 **[Releases 里的 `.exe` 安装包](https://github.com/openllmrouter/openllmrouter/releases/latest)**（见[下文](#桌面应用)）；上面的 Docker 步骤在 WSL 或任意 bash shell 里同样可用。
-
-在 Android 上，参见实验性的 [Termux 安装指南](02-android-termux.md)。它使用 Node 内置的 SQLite 驱动，不需要 Android NDK。
-
-打开 http://localhost:3001 ，在 **密钥** 页添加你的提供方密钥，按喜好调整 **回退链** 的顺序，然后在 **密钥** 页顶部拿到你的统一 API 密钥。这个统一密钥就是你的 OpenAI SDK 要指向的东西。
-
-你的部署会自行从签名的目录源保持更新。当前的完整目录列在 [localhost:3001/models](http://localhost:3001)。
+[快速开始](../../../README.md#quick-start) · [动态模型目录](../architecture/05-catalog-sync.md)
 
 ## Docker Compose
 
@@ -41,8 +12,8 @@ curl -fsSL http://localhost:3001 | bash
 
 *在 macOS / Linux 上（Bash）：*
 ```bash
-git clone https://github.com/openllmrouter/openllmrouter.git
-cd openllmrouter
+git clone https://github.com/Matysekxx/OpenLLMRouter.git
+cd OpenLLMRouter
 
 # 生成用于静态存储密钥的加密密钥
 ENCRYPTION_KEY="$(openssl rand -hex 32)"
@@ -53,8 +24,8 @@ docker compose up -d
 
 *在 Windows 上（PowerShell）：*
 ```powershell
-git clone https://github.com/openllmrouter/openllmrouter.git
-cd openllmrouter
+git clone https://github.com/Matysekxx/OpenLLMRouter.git
+cd OpenLLMRouter
 
 $Bytes = New-Object Byte[] 32
 [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($Bytes)
@@ -90,8 +61,8 @@ docker compose up -d
 
 *在 macOS / Linux 上（Bash）：*
 ```bash
-git clone https://github.com/openllmrouter/openllmrouter.git
-cd openllmrouter
+git clone https://github.com/Matysekxx/OpenLLMRouter.git
+cd OpenLLMRouter
 npm install
 ENCRYPTION_KEY="$(node -e 'console.log(require("crypto").randomBytes(32).toString("hex"))')"
 printf "ENCRYPTION_KEY=%s\nPORT=3001\n" "$ENCRYPTION_KEY" > .env
@@ -100,8 +71,8 @@ npm run dev
 
 *在 Windows 上（PowerShell）：*
 ```powershell
-git clone https://github.com/openllmrouter/openllmrouter.git
-cd openllmrouter
+git clone https://github.com/Matysekxx/OpenLLMRouter.git
+cd OpenLLMRouter
 npm install
 $ENCRYPTION_KEY = node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
 "ENCRYPTION_KEY=$ENCRYPTION_KEY`nPORT=3001" | Out-File -Encoding utf8 .env
@@ -146,12 +117,11 @@ node server/dist/index.js     # 服务和仪表盘都在 :3001 上提供
 
 ## 声明式启动配置
 
-为了让 Docker 或服务器安装可以重复复现，OpenLLMRouter 支持在每次启动时应用一份 JSON 配置。设置 `FREEAPI_CONFIG_PATH=/path/to/localhost:3001nfig.json`，或者把同样的 JSON 放进 `FREEAPI_CONFIG_JSON`。这份配置是幂等的：已存在的密钥、自定义提供方、模型改动、回退链条目和路由设置会被更新，而不是重复添加。
+为了让 Docker 或服务器安装可以重复复现，OpenLLMRouter 支持在每次启动时应用一份 JSON 配置。设置 `FREEAPI_CONFIG_PATH=/path/to/config.json`，或者把同样的 JSON 放进 `FREEAPI_CONFIG_JSON`。这份配置是幂等的：已存在的密钥、自定义提供方、模型改动、回退链条目和路由设置会被更新，而不是重复添加。
 
 ```json
 {
   "admin": { "email": "ops@example.com", "password": "change-me-min-8-chars" },
-  "license": "premium license key from localhost:3001",
   "keys": [
     { "platform": "groq", "key": "gsk_...", "label": "main" },
     { "platform": "google", "key": "AIza...", "enabled": true }
@@ -183,8 +153,6 @@ node server/dist/index.js     # 服务和仪表盘都在 :3001 上提供
 有两个可选的顶层字段用于首次运行时的初始化：
 
 - **`admin`** 创建第一个仪表盘账户，但仅限于尚无任何账户时——已被认领的安装会忽略该条目并给出警告，因此这份配置永远无法接管它。由于配置在 HTTP 监听器启动之前应用，`admin` 条目还会彻底关闭未鉴权的首次运行设置窗口：不会生成启动代码，`POST /api/auth/setup` 从第一个请求起就返回 409。
-- **`license`** 是来自 localhost:3001 的 Premium 密钥。它在存储之前会先经许可证服务校验——与仪表盘 Premium 页面的约定相同——随后立即开始一次实时档位的目录同步。激活在后台运行，因此许可证服务不可达时绝不会拖慢启动；已存储的密钥与配置中的相同时，会在任何网络调用之前直接短路；密钥有变化时则重新激活（轮换）。
-
 这份配置里含有明文机密（提供方密钥、管理员密码、许可证密钥），所以要像对待 `ENCRYPTION_KEY` 一样保护这个文件或环境变量的值。
 
 如果两个自定义端点提供同一个模型 id，请在 `models` 或 `fallback` 条目里加上 `"endpoint"` 来指明你说的是哪一个，填端点的 URL，或者仪表盘显示在它旁边的那个短标识。不加的话，一条能匹配到多个端点的条目会被跳过，而不是随便挑一个应用：
@@ -199,76 +167,9 @@ node server/dist/index.js     # 服务和仪表盘都在 :3001 上提供
 
 如果配置文件不是合法的 JSON，或者不符合格式（未知字段、类型错误、`custom` 密钥缺少 `baseUrl`），服务器会在启动时报出原因并停止，配置中的任何内容都不会被应用。如果某个条目格式正确，但无法应用到服务器当前的状态，它会被跳过，配置的其余部分照常应用：本版本不认识的平台、现在匹配到多个端点或没有匹配到端点的 `models` 或 `fallback` 条目，或者需要密钥却没有提供密钥的密钥条目。每个被跳过的条目都会在服务器日志里写一条 `[config]` 警告，所以修改配置后请查看日志。
 
-## Docker 镜像与运维
+## 更新
 
-OpenLLMRouter 发布一个生产镜像，里面包含 Express 服务和构建好的 React 仪表盘：
-
-```bash
-docker pull openllmrouter:latest   # 也可以固定到某个版本，例如 :v1.2.3
-```
-
-镜像是多架构的（`linux/amd64` 和 `linux/arm64`，所以树莓派上也能跑）。发布的标签有：`latest`（最新发布版本）、`main`（默认分支）、`v*.*.*`（git 发布标签）和 `sha-<commit>`。
-
-仓库里自带的 `docker-compose.yml` 是推荐的安装方式：
-
-```bash
-docker compose up -d
-docker compose logs -f openllmrouter
-```
-
-**更新：** 运行 `docker compose pull && docker compose up -d`（数据卷和 `.env` 会保留）。如果想直接在仪表盘里更新，请在 `.env` 中设置 `WATCHTOWER_TOKEN`（例如 `openssl rand -hex 32`），并用可选的 profile 启动：
-
-```bash
-docker compose --profile autoupdate up -d
-```
-
-之后在 **⋯ → 检查更新** 中，有新版本时会出现 **立即更新**：一个 [Watchtower](https://github.com/nicholas-fedor/watchtower) 辅助容器会拉取镜像并重建 `openllmrouter` 容器，仪表盘在服务恢复后自动重新加载。Watchtower 只开启受令牌保护的更新接口，不会定时更新，不对外暴露端口，也只处理 `openllmrouter` 容器；但它需要挂载 Docker socket，这相当于宿主机的 root 权限，所以除非你主动启动该 profile，否则它不会运行。
-
-容器端口默认绑定在 `127.0.0.1`（仅本机）。想从网络里的另一台机器访问仪表盘或 API，用 `HOST_BIND=0.0.0.0 docker compose up -d` 把它发布到所有网卡上。只在可信的局域网里这么做，因为这个代理是单用户的。
-
-用局域网地址走纯 HTTP 是可以直接工作的：那些只对 HTTPS 生效的安全响应头（`upgrade-insecure-requests`、`Cross-Origin-Opener-Policy`、`Origin-Agent-Cluster`）只有在请求确实经由 TLS 到达时才会发出，或者是在 loopback 上，因为浏览器本来就把 loopback 当作安全上下文。放在 HTTPS 反向代理后面时它们会自动恢复，只要代理转发了 `X-Forwarded-Proto`。如果你的部署有特殊需要，`CSP_UPGRADE_INSECURE_REQUESTS=true|false` 可以强制开关那条升级指令。
-
-SQLite 数据存放在 `openllmrouter-data` 卷的 `/app/server/data` 下。升级时请保持 `.env` 里的 `ENCRYPTION_KEY` 和这个卷不变，因为提供方密钥是加密存储的。如果你的宿主机只持久化某个特定目录，可以设置 `FREEAPI_DB_PATH=/that/path/openllmrouter.db`。
-
-在磁盘不持久的宿主机上，配置一个加密备份目标：
-
-```env
-FREEAPI_DB_BACKUP_PATH=/app/server/data/openllmrouter.db.backup
-# 或者：
-FREEAPI_DB_BACKUP_URL=https://example.com/openllmrouter.db.backup
-FREEAPI_DB_BACKUP_TOKEN=optional-bearer-token
-FREEAPI_DB_BACKUP_KEY=64-char-hex-backup-key
-FREEAPI_DB_BACKUP_INTERVAL_MS=300000
-```
-
-启动时如果数据库文件不存在，OpenLLMRouter 会先恢复备份，再执行迁移。服务运行期间，它会定期上传一份新的加密备份。如果没有设置 `FREEAPI_DB_BACKUP_KEY`，备份信封也会使用 `ENCRYPTION_KEY`。
-
-更多 Docker 运维内容和示例在 [docker/README.md](../../../docker/README.md)。
-
-## 桌面应用
-
-[`desktop/`](../../../desktop) 里有一个原生的菜单栏应用：整个路由器加仪表盘就在你的托盘里本地运行，还有一个玻璃质感的悬浮窗显示实时请求统计。
-
-![OpenLLMRouter 桌面应用](../../../repo-assets/desktop.png)
-
-在 Windows 上可以 **[从 Microsoft Store 获取](https://apps.microsoft.com/detail/9PBN6G8K2B7F)**，或者 **[从 Releases 下载](https://github.com/openllmrouter/openllmrouter/releases/latest)** —— macOS 的 `.dmg`、Windows 的 `OpenLLMRouter-Setup-<version>.exe` 安装包和便携版 `OpenLLMRouter-<version>-win.zip` 由 [`desktop-release`](../../../.github/workflows/desktop-release.yml) 工作流在每个版本发布时构建并附带。如果 Store 装不上，就用 `.exe` 或 `.zip`（解压后运行 `OpenLLMRouter.exe`）；两者都没有签名，所以 Windows SmartScreen 或 Defender 可能会警告。运行或恢复下载的文件之前，请参见 [Windows 安全警告与下载校验](04-windows-warnings.md) 校验 SHA-256 哈希。你也可以花几分钟从本仓库自己构建：
-
-**Mac 下载：** Apple Silicon 请选择 `arm64`，Intel 请选择 `x64`。两者都要求 macOS 12 Monterey 或更高版本，并提供 DMG 和 ZIP 下载。
-
-**更新：** 已安装的应用在 macOS、Windows（`Setup` 安装版）和 Linux AppImage 上可以自动更新。**⋯ → 检查更新**（或托盘菜单的 **检查更新…**）会下载新版本并提供 **重启以更新**；安装前会先写入一份完整的数据库备份，在备份页面中标记为「更新前」。开启 **自动检查更新** 后，新版本会在后台下载，并在下次重启或退出时安装；应用不会自行重启。Linux 的 `.deb`/`.rpm`/`.tar.xz` 和 Windows 便携版 `.zip` 请下载新版本来更新。Microsoft Store 版本从不自行更新：每次更新都由 Store 安装，更新对话框会指向 Store。
-
-> **Windows 用户从源码构建的注意事项：** 构建桌面应用需要为 Electron 编译原生 SQLite 模块。在执行 `npm install` 之前，你必须先装好 [Visual Studio Build Tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/)（具体来说是「使用 C++ 的桌面开发」工作负载）以及 Python。
-
-```bash
-npm install
-npm install --prefix desktop  # 安装桌面端依赖
-npm run desktop:dist          # macOS  → desktop/dist-electron/OpenLLMRouter-…-macos-arm64.dmg
-npm run desktop:dist:mac:x64  # Intel Mac → desktop/dist-electron/OpenLLMRouter-…-macos-x64.dmg
-npm run desktop:dist:win      # Windows → "desktop/dist-electron/OpenLLMRouter-Setup-….exe"
-```
-
-> 本地构建出来的应用没有签名，所以 Windows SmartScreen 首次运行时可能会警告（点「更多信息」→「仍要运行」）；macOS 构建则不会触发 Gatekeeper 提示。
-> 完整说明见 [desktop/README.md](../../../desktop/README.md)。
+运行 `docker compose up --build -d`，保留数据卷和加密密钥。
 
 ## 凭据与数据存放位置
 

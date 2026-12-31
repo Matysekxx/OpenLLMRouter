@@ -10,10 +10,7 @@ plan, and answer `402` without one. The free $1 per month that Speka had in
 September 2026 is gone. Saved keys still work; the dashboard no longer offers
 Speka for new keys (#2620).
 
-Model rows are published through the signed hosted catalog only. Adding the
-adapter or importing a key does not seed models or bypass the existing
-Premium-now / Free-after-30-days release gate. Older app versions must update
-to recognize the provider. Image generation is not enabled by this adapter.
+Check **Provider inventory** for models available to your account. Only eligible free chat models are registered automatically.
 
 Key validation uses a nonexistent model against the authenticated chat
 endpoint. A controlled `400/model_not_found` confirms authentication without

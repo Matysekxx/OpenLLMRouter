@@ -1,6 +1,6 @@
 # Keyless decisions and typed extraction
 
-HAL-X and AI SENSE support `/v1/decisions` and `/v1/systemone`, not chat completions. Add the provider on the Keys page without a key to explicitly activate anonymous access. The usual key-pool cooldown, cancellation and failover apply. No credential is transmitted to either service. Catalog rows remain remotely managed and keep the existing Premium/Free release delay.
+HAL-X and AI SENSE support `/v1/decisions` and `/v1/systemone`, not chat completions. Add the provider on the Keys page without a key to explicitly activate anonymous access. The usual key-pool cooldown, cancellation and failover apply. No credential is transmitted to either service.
 
 - HAL-X `THX-01`: ongoing keyless service, 200 decisions/minute/IP; each question counts as a decision. The adapter maps `instructions` to `question`.
 - AI SENSE `clef`, `nimble`, `tev1`: 1,000 model requests/day/IP, shared between models, plus 60/minute and a 5,000/day service ceiling. The adapter explicitly selects the learned model, never the default rules engine, and returns `model_version` when available.

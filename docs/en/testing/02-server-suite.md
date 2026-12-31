@@ -12,7 +12,7 @@ All server tests live under [`server/src/__tests__/`](../../../server/src/__test
 | `lib/` | Pure-module units: error classification, crypto, budget, Gemini wire/schema, fallback loop (incl. client-abort, hedge, lease, model-bench variants), env drift, module purity (see below). |
 | `providers/` | Per-adapter tests: google (params/auth-header/schema), openai-compat, cohere, cloudflare, zhipu, aihorde, modelscope, pollinations, cn-providers batch, plus cross-cutting behaviors — abort signals, reasoning timeouts, stream first-byte, stated-retry parsing (#798), max-token caps. |
 | `routes/` | HTTP surface tests: proxy/retry/fallback, anthropic messages shim, gemini `/v1beta`, ollama emulation, url-tokens, auth, analytics, custom providers/endpoints, compression/CSP security headers. |
-| `services/` | Router/scoring/fusion, health (scheduler, pacing, error/log/transport), cooldown-probe, catalog-sync (scheduler/source), key concurrency, learn-limits, degradation, embeddings/media/transcription. |
+| `services/` | Router/scoring/fusion, health (scheduler, pacing, error/log/transport), cooldown-probe, catalog discovery (scheduler/source), key concurrency, learn-limits, degradation, embeddings/media/transcription. |
 | `integration/` | `full-flow.test.ts` — request lifecycle through the assembled app; `bare-v1-post.test.ts`. |
 | `helpers/` | Shared test utilities (`auth.ts`, `acl.ts`, `chain.ts`, `decision-models.ts`, `dns.ts`, `search-engines.ts`). |
 | `fixtures/` | Golden files (e.g. `compression-golden.json`). |

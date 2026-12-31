@@ -19,15 +19,9 @@ This is the user entry point — start here to install the gateway, call the Ope
 
 - [Android with Termux](install/02-android-termux.md) — experimental local installation using Node's built-in SQLite driver.
 - [Windows security warnings and download verification](install/04-windows-warnings.md): why Windows SmartScreen or Defender may warn on unsigned builds, and how to check the SHA-256 hash.
-- [Fallback chains](fallback/01-named-chains.md) — named fallback-chain lifecycle, empty-chain authoritative 400, `auto:<name>` routing, and catalog-sync backfill.
+- [Fallback chains](fallback/01-named-chains.md) — named fallback-chain lifecycle, empty-chain authoritative 400, `auto:<name>` routing, and local model registration.
 - [Docker deployment](../../docker/README.md) — container configuration and persistent storage.
 - [Desktop app](../../desktop/README.md) — build and package the Electron application.
 - [Contributor guide](../../CONTRIBUTING.md) — development loop, testing expectations, and contribution policy.
 - [Database migrations](../../server/src/db/README.md) — create, apply, inspect, and roll back schema migrations.
-
-## Website assets in this directory
-
-- [`index.html`](../index.html) — redirect page to localhost:3001.
-- [`install.sh`](../install.sh) — shim that runs the Unix installer from localhost:3001/install.sh.
-- [`install.ps1`](../install.ps1) — shim that runs the PowerShell installer from localhost:3001/install.ps1.
-- [`success.html`](../success.html) — redirect page to localhost:3001/success.
+- [Dynamic catalog](architecture/05-catalog-sync.md) covers discovery, filters and account-specific listings.

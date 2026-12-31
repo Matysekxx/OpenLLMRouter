@@ -16,7 +16,7 @@ Language-specific index for English documentation.
 | [deployment/](deployment/OVERVIEW.md) | Docker operations: image, Compose, networking, upgrades, backups. |
 | [desktop/](desktop/OVERVIEW.md) | Desktop app: Electron shape, file logging, update delivery. |
 | [env/](env/OVERVIEW.md) | Runtime configuration: `.env` variables, encryption keys, outbound proxies. |
-| [fallback/](fallback/OVERVIEW.md) | Named fallback chains: lifecycle, `auto:<name>`, catalog-sync backfill. |
+| [fallback/](fallback/OVERVIEW.md) | Named fallback chains: lifecycle, `auto:<name>`, local model registration. |
 | [glossary/](glossary/OVERVIEW.md) | Glossary of recurring terms: headroom, RPD/TPD, pool key, `auto:<name>`, model-age gate. |
 | [install/](install/OVERVIEW.md) | Installation: quick start, Docker Compose, local dev, desktop app, Termux. |
 | [logs/](logs/OVERVIEW.md) | Server logs viewer: live panel, two-tier store, polling API. |

@@ -20,5 +20,5 @@
 ## 约定
 
 - 适配器位于 [`server/src/providers/`](../../../server/src/providers/)；在那里注册的每个平台立即出现在 `/v1` 路由上——没有单独的启用步骤。
-- 模型行有两种播种途径：发布期名册用版本化迁移，此后的目录托管内容一律走经过签名的托管目录（`services/catalog-sync.ts`，以 `hasProvider` 为门槛）。
+- [动态模型目录](../architecture/05-catalog-sync.md)
 - 额度上限是数据而非代码：每条目录模型行上的 `rpm_limit` / `rpd_limit` / `tpm_limit` / `tpd_limit` 列驱动预限流；见 [02-quotas-and-cooldowns.md](02-quotas-and-cooldowns.md)。

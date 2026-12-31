@@ -19,6 +19,6 @@ The authoritative sources are [`shared/types.ts`](../../../shared/types.ts) (the
 
 ## Conventions
 
-- Adapters live in [`server/src/providers/`](../../../server/src/providers/); every platform registered there appears on `/v1` routing immediately — no separate enable step.
-- Model rows are seeded two ways: versioned migrations for launch-time rosters, and the signed hosted catalog (`services/catalog-sync.ts`, gated on `hasProvider`) for everything catalog-managed afterwards.
+- Adapters live in [`server/src/providers/`](../../../server/src/providers/); the dashboard lists every registered provider. Routing requires a usable key and an enabled model.
+- See [model discovery](../architecture/05-catalog-sync.md) for automatic registration rules.
 - Quota limits are data, not code: `rpm_limit` / `rpd_limit` / `tpm_limit` / `tpd_limit` columns on each catalog model row drive pre-throttling; see [02-quotas-and-cooldowns.md](02-quotas-and-cooldowns.md).

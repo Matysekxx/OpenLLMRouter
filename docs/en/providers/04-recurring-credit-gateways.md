@@ -3,9 +3,7 @@
 # ElectronHub and Experiential Labs
 
 Both providers use bearer-authenticated Chat Completions at their `/v1` base
-URLs. Model availability is managed in the signed Oracle catalog, not seeded
-in application migrations. The existing Premium-immediate / Free-after-30-days
-catalog policy is unchanged.
+URLs.
 
 | Provider ID | Base URL | Key-validation endpoint | Free-plan funding |
 | --- | --- | --- | --- |
@@ -47,8 +45,7 @@ Sources: [ElectronHub credits](https://docs.electronhub.ai/billing/credits),
 
 ## Inferbase and SimpleLLM
 
-Added October 9, 2026. These adapters also receive model rows only through the
-signed catalog; adding a key does not discover or seed the wider paid roster.
+Check **Provider inventory** for models available to your account. Only eligible free chat models are registered automatically.
 
 | Provider | API base | Read-only key validation | Shared free allowance |
 | --- | --- | --- | --- |

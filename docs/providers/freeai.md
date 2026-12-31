@@ -2,8 +2,7 @@
 
 The Free.ai integration currently supports **text-to-speech only** through
 `POST /v1/audio/speech`, with the models `kokoro`, `melotts`, `chatterbox`,
-`qwen3-tts` and `vibevoice`. Model rows are distributed by the signed catalog; there
-are no bundled seeds or changes to premium/free catalog timing.
+`qwen3-tts` and `vibevoice`.
 
 Get a key at <https://free.ai/account/#api-keys>. The confirmed free account tier
 has 30,000 shared internal tokens per day and 1,000 API requests per month, without

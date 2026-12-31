@@ -4,36 +4,9 @@
 
 Keeping a Docker deployment current, protecting the SQLite data volume, and making installs reproducible with declarative configuration.
 
-- [Upgrading the container](#upgrading-the-container)
-- [Dashboard update checker (#635 / #703)](#dashboard-update-checker-635--703)
-- [Backing up the SQLite data volume](#backing-up-the-sqlite-data-volume)
-- [Declarative config & catalog controls (#f4cd7b4)](#declarative-config--catalog-controls-f4cd7b4)
-
 ## Upgrading the container
 
-Track `:latest` (or pin a release tag) and re-create the container on a new image:
-
-```bash
-docker compose pull && docker compose up -d
-```
-
-Two invariants across any upgrade:
-
-1. **Keep the same `.env` `ENCRYPTION_KEY`.** Provider keys are encrypted at rest; a changed key makes every stored key undecryptable. See [02-security-and-keys.md](../env/02-security-and-keys.md).
-2. **Keep the same data volume** (`openllmrouter-data` at `/app/server/data`). Migrations run idempotently on boot.
-
-The dashboard's update dialog shows this exact command for Docker installs (see below).
-
-## Dashboard update checker (#635 / #703)
-
-The dashboard has a single update surface, the update dialog (**⋯ → Check for updates**): it reports the running release and whether a newer one exists, and — when the installation is Docker — prints the `docker compose pull && docker compose up -d` upgrade command (or shows **Update now** when the `autoupdate` Compose profile is running). Relevant controls:
-
-| Variable | Default | Purpose |
-| --- | --- | --- |
-| `OPENLLMROUTER_UPDATE_CHECK` | Enabled | Set to `off` to switch off the checker and prevent Git discovery or outbound update-check requests. This also switches off the automatic release reminder, a separate dashboard setting (the **Automatic update check** switch in the update dialog) that is off until turned on there. |
-| `OPENLLMROUTER_UPDATE_GITHUB_TOKEN` | Empty (anonymous checks) | Optional token used only for update checks against GitHub. Use a narrowly scoped token only if higher rate limits are needed; generic `GITHUB_TOKEN` values are intentionally ignored. |
-
-Two build-level facts back the version display: `OPENLLMROUTER_INSTALL_METHOD=docker` tells the server which upgrade path to suggest, and the runtime image copies `desktop/package.json` — where the release version lives, since `server/package.json` tracks the workspace — as a ~400-byte manifest so a container install can name its own version (#703).
+Run `docker compose up --build -d` after updating the checkout. Preserve the data volume and the same `ENCRYPTION_KEY`.
 
 ## Backing up the SQLite data volume
 
@@ -65,7 +38,7 @@ Because the server keeps the database open (WAL mode), prefer doing this while t
 
 ## Declarative config & catalog controls (#f4cd7b4)
 
-For repeatable Docker/server installs, OpenLLMRouter can apply a JSON config on every boot. Set `FREEAPI_CONFIG_PATH=/path/to/localhost:3001nfig.json`, or put the same JSON inline in `FREEAPI_CONFIG_JSON`. The application is idempotent: existing keys, custom providers, model edits, fallback rows, and routing settings are updated instead of duplicated, after migrations, on every boot.
+For repeatable Docker/server installs, OpenLLMRouter can apply a JSON config on every boot. Set `FREEAPI_CONFIG_PATH=/path/to/config.json`, or put the same JSON inline in `FREEAPI_CONFIG_JSON`. The application is idempotent: existing keys, custom providers, model edits, fallback rows, and routing settings are updated instead of duplicated, after migrations, on every boot.
 
 ```json
 {
@@ -104,5 +77,3 @@ If two custom endpoints serve the same model id, add `"endpoint"` to a `models` 
   ]
 }
 ```
-
-Catalog side: an install keeps its model roster current from the signed catalog feed (the full catalog is listed at localhost:3001/models), so no manual roster maintenance is required alongside upgrades.

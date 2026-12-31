@@ -39,9 +39,7 @@ an empty balance does not invalidate the key. Generated assets use bounded,
 credential-free downloads from allowlisted storage hosts, with redirects
 blocked and private-address checks. Video polling honors client cancellation.
 
-Models are delivered only by the signed hosted catalog. Adding this adapter
-or a key does not seed models or change Premium-now / Free-after-30-days
-availability. No catalog publication or release is performed by this PR.
+Check **Provider inventory** for models available to your account. Only eligible free chat models are registered automatically.
 
 Sources checked November 7, 2026:
 

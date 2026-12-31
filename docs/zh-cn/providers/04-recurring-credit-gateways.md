@@ -2,7 +2,7 @@
 
 # ElectronHub 和 Experiential Labs
 
-这两家提供方均使用 Bearer 鉴权，通过各自 `/v1` 基础 URL 下的 Chat Completions 接口提供服务。可用模型由经过签名的 Oracle 目录管理，不通过应用迁移预置。现有目录政策保持不变：Premium 用户可立即访问，Free 用户在 30 天后可访问。
+这两家提供方均使用 Bearer 鉴权，通过各自 `/v1` 基础 URL 下的 Chat Completions 接口提供服务。
 
 | 提供方 ID | 基础 URL | 密钥校验端点 | 免费计划额度 |
 | --- | --- | --- | --- |

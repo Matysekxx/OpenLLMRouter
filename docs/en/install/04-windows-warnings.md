@@ -36,13 +36,13 @@ Get-FileHash .\OpenLLMRouter-Setup-<version>.exe -Algorithm SHA256
 ```
 
 3. Compare the output with the official hash for that release (case does not matter). You can check any of these sources:
-   - The **SHA-256 checksums** section on the [GitHub Release page](https://github.com/openllmrouter/openllmrouter/releases).
+   - The **SHA-256 checksums** section on the [GitHub Release page](https://github.com/Matysekxx/OpenLLMRouter/releases).
    - The `SHA256SUMS.txt` file attached to the release.
    - The `digest` field from the GitHub API: `https://api.github.com/repos/openllmrouter/openllmrouter/releases/tags/v<version>`.
 
 Every official release file is built directly from the tagged source by the public [`desktop-release.yml`](../../../.github/workflows/desktop-release.yml) GitHub Actions workflow.
 
-**If the hash does not match, do not run the file.** Delete it and download it again only from the official [GitHub Releases](https://github.com/openllmrouter/openllmrouter/releases) page or the [Microsoft Store](https://apps.microsoft.com/detail/9PBN6G8K2B7F).
+**If the hash does not match, do not run the file.** Delete it and download it again only from the official [GitHub Releases](https://github.com/Matysekxx/OpenLLMRouter/releases) page or the [Microsoft Store](https://apps.microsoft.com/detail/9PBN6G8K2B7F).
 
 ## Step 2: Run or restore the app (only after the hash matches)
 

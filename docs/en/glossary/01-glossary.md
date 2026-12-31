@@ -10,7 +10,7 @@
 | **Pool key** | Shared quota pool identifier (`provider-quota.ts:inferQuotaPoolKey`), e.g. `openrouter::free`, `google::project`, `custom::key123`. Keys in the same pool share one allowance. |
 | **Least-remaining** | Key selection strategy (`c4c0221`) that picks the key with the most remaining quota in the pool (`services/router.ts:getKeySelectionStrategy`), skipping `::account` pools. |
 | **`auto:<name>`** | Named fallback chain exposed as a selectable model in `GET /v1/models` (`cc1e985`) — e.g. `auto:coding` routes only through that chain. `auto:fast`, `auto:smart` and the other sort aliases rank every enabled model instead. |
-| **Model-age gate** | Catalog sync rule: new models are `premium` for 30 days then become `free` on the next signed sync (`services/catalog-sync.ts`). |
+| **Provider inventory** | All known model listings, including entries excluded from automatic routing. |
 | **Bandit router** | Thompson-sampling router (`services/router.ts` + `scoring.ts`) that balances reliability/speed/intelligence/headroom posteriors. An optional exploration floor (off by default) tries an unmeasured model first on 10% of requests. |
 | **In-flight window** | Concurrent request deduplication window — **not** deduplicated for idempotency (`95bc46f`, `services/idempotency.ts:16-20`) — a concurrent retry with the same `Idempotency-Key` may race. |
 | **TRUST_PROXY** | Env var (`.env.example:446-455`, `lib/config.ts:117-135`) forwarded to Express `trust proxy` so analytics/rate limiting see real client IP via `X-Forwarded-For`/`Proto`. Default `false` (no spoof). |

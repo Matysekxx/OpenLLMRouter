@@ -16,10 +16,7 @@ may be paid. A `usage.cost` field can represent nominal metered usage even on
 Free, so it is not proof of a cash debit or a separate monthly credit.
 
 Key validation uses authenticated `GET /v1/models` (missing and invalid keys
-returned 401) and does not generate tokens. The model roster is not imported
-automatically. Only approved hosted-catalog rows are published, preserving
-Premium access immediately and Free access after the existing 30-day gate.
-No model is seeded by an application migration.
+returned 401) and does not generate tokens.
 
 The adapter accepts the documented `zro/` namespace alias, rejects a different
 or missing response model identity, and preserves upstream errors for ordinary

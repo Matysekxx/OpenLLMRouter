@@ -15,13 +15,7 @@ The production image, the Compose quickstart, and everything about running OpenL
 
 ## The image
 
-OpenLLMRouter publishes a single production image containing the Express server and the built React dashboard:
-
-```bash
-docker pull openllmrouter:latest   # or pin a release, e.g. :v1.2.3
-```
-
-Published tags: `latest` (the newest stable release; prerelease tags such as `v1.2.3-rc1` do not move it), `main` (the default branch), `v*.*.*` (git release tags), and `sha-<commit>`. The image is multi-arch (`linux/amd64` + `linux/arm64`, so it runs on a Raspberry Pi).
+Build the API and dashboard from the current checkout with `docker compose up --build -d`.
 
 Build shape ([Dockerfile](../../../Dockerfile)):
 
@@ -36,14 +30,14 @@ Build shape ([Dockerfile](../../../Dockerfile)):
 Prerequisites: Docker, Docker Compose, OpenSSL. macOS/Linux:
 
 ```bash
-git clone https://github.com/openllmrouter/openllmrouter.git
-cd openllmrouter
+git clone https://github.com/Matysekxx/OpenLLMRouter.git
+cd OpenLLMRouter
 
 # Generate an encryption key for at-rest key storage
 ENCRYPTION_KEY="$(openssl rand -hex 32)"
 printf "ENCRYPTION_KEY=%s\nPORT=3001\n" "$ENCRYPTION_KEY" > .env
 
-docker compose up -d
+docker compose up --build -d
 ```
 
 Windows PowerShell variant and a curl one-liner bootstrap live in [docs/en/install/01-install.md#docker-compose](../install/01-install.md#docker-compose). Then follow the logs:
@@ -67,7 +61,7 @@ Open http://localhost:3001, add provider keys on the **Keys** page, and grab you
 The compose file publishes `"${HOST_BIND:-127.0.0.1}:${PORT:-3001}:3001"`. By default the dashboard/API is reachable only from the machine running Docker; to reach it from other devices (e.g. a Raspberry Pi at `http://192.168.1.x:3001`):
 
 ```bash
-HOST_BIND=0.0.0.0 docker compose up -d
+HOST_BIND=0.0.0.0 docker compose up --build -d
 ```
 
 Only do this on a trusted network — the proxy is single-user and guarded only by the unified API key.

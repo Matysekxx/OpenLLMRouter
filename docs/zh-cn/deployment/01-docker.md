@@ -15,35 +15,21 @@
 
 ## 镜像
 
-OpenLLMRouter 发布单个生产镜像，内含 Express 服务器和构建好的 React 仪表盘：
-
-```bash
-docker pull openllmrouter:latest   # 或固定到某个发布版本，如 :v1.2.3
-```
-
-已发布的标签：`latest`（最新的稳定版本；`v1.2.3-rc1` 这类预发布标签不会移动它）、`main`（默认分支）、`v*.*.*`（git release 标签）和 `sha-<commit>`。镜像是多架构的（`linux/amd64` + `linux/arm64`，所以树莓派也能跑）。
-
-构建形态（[Dockerfile](../../../Dockerfile)）：
-
-- 基于 `node:24.22.2-alpine3.24`（`NODE_IMAGE` 构建参数）的四个阶段（`deps` → `runtime-deps` 与 `build` → `runtime`）；只有已构建完成的产物会被复制进 runtime 阶段。
-- runtime 阶段设置 `NODE_ENV=production`、`PORT=3001` 和 `OPENLLMROUTER_INSTALL_METHOD=docker`；进程为 `node server/dist/index.js`。
-- 一对 `OPENLLMROUTER_COMMIT_SHA` ARG/ENV 刻意放在所有 `COPY` 层之后：SHA 每次提交都会变，放得更高会让每次构建都使整个镜像的层缓存失效。
-- runtime 还会复制 `desktop/package.json`（一个约 400 字节的清单），让容器安装能报出自己的发布版本（#703）。
-- `.dockerignore` 把秘密和本地状态挡在构建上下文之外：`.env`、`.env.*`、`*.db`（含 `-wal`/`-shm` 边车文件）、`.encryption-key` 以及 `server/data` 永远不会进入镜像。
+使用当前源码执行 `docker compose up --build -d`，构建 API 和控制面板。
 
 ## Compose 快速开始
 
 前置条件：Docker、Docker Compose、OpenSSL。macOS/Linux：
 
 ```bash
-git clone https://github.com/openllmrouter/openllmrouter.git
-cd openllmrouter
+git clone https://github.com/Matysekxx/OpenLLMRouter.git
+cd OpenLLMRouter
 
 # 生成用于静态存储密钥的加密密钥
 ENCRYPTION_KEY="$(openssl rand -hex 32)"
 printf "ENCRYPTION_KEY=%s\nPORT=3001\n" "$ENCRYPTION_KEY" > .env
 
-docker compose up -d
+docker compose up --build -d
 ```
 
 Windows PowerShell 版本和 curl 一行命令引导见 [docs/zh-cn/install/01-install.md#docker-compose](../install/01-install.md#docker-compose)。然后跟踪日志：
@@ -67,7 +53,7 @@ docker compose logs -f openllmrouter
 Compose 文件把端口发布为 `"${HOST_BIND:-127.0.0.1}:${PORT:-3001}:3001"`。默认仪表盘/API 只能从运行 Docker 的那台机器访问；想从其他设备访问它（例如树莓派上的 `http://192.168.1.x:3001`）：
 
 ```bash
-HOST_BIND=0.0.0.0 docker compose up -d
+HOST_BIND=0.0.0.0 docker compose up --build -d
 ```
 
 只在可信网络上这么做——这个代理是单用户的，唯一的防护就是统一 API 密钥。

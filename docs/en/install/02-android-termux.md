@@ -34,8 +34,8 @@ node --version
 Then clone and start OpenLLMRouter:
 
 ```bash
-git clone https://github.com/openllmrouter/openllmrouter.git
-cd openllmrouter
+git clone https://github.com/Matysekxx/OpenLLMRouter.git
+cd OpenLLMRouter
 npm install --no-audit --no-fund
 npm run dev
 ```

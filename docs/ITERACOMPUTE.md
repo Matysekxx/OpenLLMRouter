@@ -24,9 +24,7 @@ console. Some older accounts keep an allowance because of earlier top-ups, so
 saved keys still work here, but the dashboard no longer offers the provider for
 new keys (#2619).
 
-Model rows are published only through the signed Oracle catalog. No seeds,
-model-discovery enrollment, or database migration bypasses the existing
-Premium-now / Free-after-30-days release gate.
+Check **Provider inventory** for models available to your account. Only eligible free chat models are registered automatically.
 
 Sources:
 

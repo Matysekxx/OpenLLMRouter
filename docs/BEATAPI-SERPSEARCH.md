@@ -1,9 +1,6 @@
 # BeatAPI decisions and SerpSearch
 
-These integrations add credential and request handling only. Model/engine rows
-are delivered by the signed catalog, retaining Premium access immediately and
-Free access after the existing 30-day promotion gate. No bundled seeds or
-release-gate changes are included.
+Check **Provider inventory** for models available to your account. Only eligible free chat models are registered automatically.
 
 ## BeatAPI
 

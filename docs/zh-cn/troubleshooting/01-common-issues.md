@@ -91,7 +91,7 @@ foreach ($t in 'Internet','InternetCustom','Datacenter','DatacenterCustom','Comp
 
 **修复：** 从 **[Microsoft Store](https://apps.microsoft.com/detail/9PBN6G8K2B7F)** 安装 OpenLLMRouter：Store 会为它的包签名，所以开启智能应用控制时也能运行，并且由 Store 保持更新。Docker Desktop 同样可行（参见 `install/01-install.md`）。关闭智能应用控制也能解决，但在某些 Windows 版本上，关闭后不重装 Windows 就无法再打开。
 
-如果 Store 本身无法下载或安装该应用（例如重置 Store 缓存后出现「出现错误」），请改为直接从[最新发布](https://github.com/openllmrouter/openllmrouter/releases/latest)安装：`OpenLLMRouter-Setup-<version>.exe`（安装包）或 `OpenLLMRouter-<version>-win.zip`（便携版；解压后运行 `OpenLLMRouter.exe`）。关闭智能应用控制后，SmartScreen 的「Windows 已保护你的电脑」提示可以通过 **更多信息 → 仍要运行** 放行（#2141）。
+如果 Store 本身无法下载或安装该应用（例如重置 Store 缓存后出现「出现错误」），请改为直接从[最新发布](https://github.com/Matysekxx/OpenLLMRouter/releases/latest)安装：`OpenLLMRouter-Setup-<version>.exe`（安装包）或 `OpenLLMRouter-<version>-win.zip`（便携版；解压后运行 `OpenLLMRouter.exe`）。关闭智能应用控制后，SmartScreen 的「Windows 已保护你的电脑」提示可以通过 **更多信息 → 仍要运行** 放行（#2141）。
 
 Store 包在 Windows 上由 `npm --prefix desktop run dist:store` 构建，在发布工作流中由「Package Microsoft Store MSIX」步骤构建；当仓库变量 `MSSTORE_SUBMIT` 为 `draft` 或 `auto` 时，`store` 作业会提交它。微软会对每个 Store 版本做认证，耗时一到三天，所以 Store 上的版本可能比 GitHub 落后一两个发布。`store` 作业不会替换仍在认证中的提交；等 Store 空出来后，`Microsoft Store catch-up` 工作流会发送最新的发布（#2103）。
 
@@ -103,7 +103,7 @@ Store 包在 Windows 上由 `npm --prefix desktop run dist:store` 构建，在�
 
 针对 v0.16.55，我们把发布文件与其来源做了比对：
 
-- 发布页上的安装包和 zip，与公开的 [GitHub Actions 运行](https://github.com/openllmrouter/openllmrouter/actions/runs/46302833938)从 `v0.16.55` 标签构建出的文件逐字节一致。
+- 发布页上的安装包和 zip，与公开的 [GitHub Actions 运行](https://github.com/Matysekxx/OpenLLMRouter/actions/runs/46302833938)从 `v0.16.55` 标签构建出的文件逐字节一致。
 - `OpenLLMRouter.exe` 的代码与 Electron 官方发布中 Electron 38.8.6 的 `electron.exe` 相同，只有资源段（图标、版本文字、asar 校验和）不同。打包的 JavaScript 与对应标签源码的构建结果一致，应用加载的原生模块也与其上游发布一致。
 - Store 包中的 `OpenLLMRouter.exe` 与 GitHub zip 中的是同一个文件（v0.16.55 的 SHA-256 为 `1cc2975f47ae8fd6086bd3ad46e75c67f0a4d4f70a860d8eea37de4a9fa85536`）。
 
@@ -115,7 +115,7 @@ Store 包在 Windows 上由 `npm --prefix desktop run dist:store` 构建，在�
 Get-FileHash .\OpenLLMRouter-Setup-0.16.55.exe -Algorithm SHA256
 ```
 
-`https://api.github.com/repos/openllmrouter/openllmrouter/releases/tags/v0.16.55` 中每个文件的 `digest` 字段必须显示相同的值（例如 `OpenLLMRouter-Setup-0.16.55.exe` 为 `sha256:5ac27d3f98c87aa1fbe4a2b87e52ac9e189664ea9b5d0894c4bbd95618f98867`）。其他发布请替换命令和 URL 中的版本号。如果值不一致，请勿运行该文件，只从[发布页](https://github.com/openllmrouter/openllmrouter/releases)重新下载。
+`https://api.github.com/repos/openllmrouter/openllmrouter/releases/tags/v0.16.55` 中每个文件的 `digest` 字段必须显示相同的值（例如 `OpenLLMRouter-Setup-0.16.55.exe` 为 `sha256:5ac27d3f98c87aa1fbe4a2b87e52ac9e189664ea9b5d0894c4bbd95618f98867`）。其他发布请替换命令和 URL 中的版本号。如果值不一致，请勿运行该文件，只从[发布页](https://github.com/Matysekxx/OpenLLMRouter/releases)重新下载。
 
 **恢复应用（仅在完成上述校验之后）：** 你需要这台电脑的管理员权限。
 

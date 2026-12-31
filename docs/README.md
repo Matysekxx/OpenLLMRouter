@@ -1,6 +1,6 @@
 # OpenLLMRouter documentation
 
-Pick a language:
+[Dynamic model catalog](en/architecture/05-catalog-sync.md) · [Roadmap](../ROADMAP.md)
 
 - **English:** [docs/en/README.md](en/README.md)
 - **简体中文:** [docs/zh-cn/README.md](zh-cn/README.md)

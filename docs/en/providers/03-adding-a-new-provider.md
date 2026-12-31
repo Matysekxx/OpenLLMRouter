@@ -51,14 +51,9 @@ Env-tunable timeouts come automatically via `PROVIDER_TIMEOUT_<PLATFORM>` (#547)
 2. **If validation consumes metered quota, cache it or find a free probe** — see [#882](02-quotas-and-cooldowns.md#health-checks-must-not-burn-metered-quota-882). Health runs every ~5 minutes against every stored key (`HEALTH_CHECK_INTERVAL_MS` changes that for the whole install).
 3. **If the only check is a malformed request to the billed endpoint** (an empty search, a body the API rejects), override `supportsKeyPolling` to return `false` so the health pass sends it once per key instead of every pass. Providers read repeated malformed requests as abuse: SerpSearch revoked an account over it ([#1599](02-quotas-and-cooldowns.md#health-checks-must-not-burn-metered-quota-882)).
 
-## 5. Seed the catalog deliberately
+## 5. Expose model discovery
 
-Model rows come from two places, and picking wrong leaks paid models to free users:
-
-- **Versioned migrations** (`migrateModelsV<N>`) for docs-confirmed free rosters shipped to every binary (opencode V18, ovh V26).
-- **Hosted catalog** via `services/catalog-sync.ts` (gated on `hasProvider`) when availability should be managed centrally — typically premium now, free after the 30-day age gate. Rows are never seeded from third-party lists without live verification: a bad model id is caught by health checks instead of shipped as default.
-
-If the platform publishes no limits, set `null` rather than guessing; the unknown-limit cooldown path caps benches at 10 minutes precisely because guesses are not measurements.
+Implement `ModelCatalogSource` for native listing APIs. OpenAI-compatible providers inherit the default implementation. Test pagination, missing prices and conflicts. Keep local-only providers registered without inventing a listing URL.
 
 ## 6. Test it
 
@@ -70,5 +65,5 @@ Ship tests under [`server/src/__tests__/providers/`](../../../server/src/__tests
 - [ ] Registration in `providers/index.ts` with defensible timeout/headers/keyless choices
 - [ ] `validateKey` proven against real 401/403 bodies and public-endpoint gotchas
 - [ ] Free-tier claims verified live (dates and observations in comments, like the rest of `index.ts`)
-- [ ] Catalog seeding decision made explicitly (migration vs hosted catalog vs none)
+- [ ] Listing and pricing behavior tested
 - [ ] Provider tests added; root `npm test` green

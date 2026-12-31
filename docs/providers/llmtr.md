@@ -15,10 +15,7 @@ quota, so only non-streaming inference was live-verified in this publication.
 
 ## Catalog and release timing
 
-Model rows are supplied only by the hosted signed catalog. There are no bundled
-seeds or automatic discovery of LLMTR's paid models. Existing Premium-immediate
-and Free-after-30-days release logic is unchanged.
-Older app versions need an update to recognize the new provider.
+Check **Provider inventory** for models available to your account. Only eligible free chat models are registered automatically.
 
 Five routes returned matching model IDs and valid text completions on 2026-09-29:
 

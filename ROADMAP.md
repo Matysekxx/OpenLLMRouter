@@ -5,25 +5,27 @@
 - [x] Odstranit nepoužívanou logiku původního vzdáleného katalogu.
 - [x] Prověřit a odstranit zbývající prémiové funkce a paywall.
 - [x] Zachovat autentizaci, šifrování a bezpečnostní mechanismy.
-- [ ] Odstranit neaktuální názvy, odkazy a dokumentaci upstreamu.
-- [ ] Zjednodušit konfiguraci a proměnné prostředí.
+- [x] Odstranit neaktuální názvy, odkazy a dokumentaci upstreamu.
+- [x] Zjednodušit konfiguraci a proměnné prostředí.
 - [x] Provést [audit npm závislostí](docs/npm-audit.md).
 - [x] Vyřešit nálezy auditu v hlavním projektu i v desktopové aplikaci.
-- [ ] Rozdělit příliš rozsáhlé moduly na menší komponenty.
+- [x] Rozdělit příliš rozsáhlé moduly na menší komponenty.
 - [x] Ověřit kompatibilitu existujících databázových migrací.
 
 ## v0.3 – Dynamic Model Catalog
 
-- [ ] Automaticky získávat katalogy přímo z API providerů.
-- [ ] Zapnout automatickou discovery jako součást jednoduchého nastavení.
-- [ ] Zavést jednotné schéma modelů a providerů.
-- [ ] Nahradit pevná pravidla pružnými provider-specific pravidly.
-- [ ] Rozlišovat verified free, freemium, trial, paid a unknown.
-- [ ] Synchronizovat nové, změněné a vyřazené modely.
-- [ ] Uchovávat čas poslední synchronizace a důvod zamítnutí modelu.
-- [ ] Rozlišovat model od konkrétního poskytovatele a endpointu.
-- [ ] Přidat podporu vlastního filtrování modelů.
-- [ ] Přidat bezpečnou správu velkých a stránkovaných katalogů.
+- [x] Automaticky získávat katalogy přímo z API providerů.
+- [x] Zapnout automatickou discovery jako součást jednoduchého nastavení.
+- [x] Zavést jednotné schéma modelů a providerů.
+- [x] Nahradit pevná pravidla pružnými provider-specific pravidly.
+- [x] Rozlišovat verified free, freemium, trial, paid a unknown.
+- [x] Synchronizovat nové, změněné a vyřazené modely.
+- [x] Uchovávat čas poslední synchronizace a důvod zamítnutí modelu.
+- [x] Rozlišovat model od konkrétního poskytovatele a endpointu.
+- [x] Přidat podporu vlastního filtrování modelů.
+- [x] Přidat bezpečnou správu velkých a stránkovaných katalogů.
+
+[Dokumentace katalogu](docs/en/architecture/05-catalog-sync.md) · Přehled zahrnuje i poskytovatele bez API pro výpis modelů. U nich zobrazuje lokálně známé položky.
 
 ## v0.4 – Provider Management
 
