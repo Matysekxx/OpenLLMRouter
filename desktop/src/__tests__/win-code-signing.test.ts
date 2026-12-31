@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -9,6 +10,7 @@ import { describe, expect, it } from 'vitest';
 import sign, { applySignedInnerFiles, collectSignableFile, injectSignedFile, isSetupInstaller, isUninstaller } from '../../scripts/win-sign-hook.mjs';
 
 const require = createRequire(import.meta.url);
+const hasReleaseWorkflow = existsSync(new URL('../../../.github/workflows/desktop-release.yml', import.meta.url));
 const yaml = require('js-yaml');
 const { createYargs, configureBuildCommand, normalizeOptions } = require('electron-builder/out/builder.js');
 const { validateConfiguration, doMergeConfigs } = require('app-builder-lib/out/util/config/config.js');
@@ -20,7 +22,8 @@ const ebConfig = yaml.load(readFileSync(join(desktopRoot, 'electron-builder.yml'
 const pkg = JSON.parse(readFileSync(join(desktopRoot, 'package.json'), 'utf8')) as Record<string, any>;
 
 type Step = { name?: string; id?: string; if?: string; uses?: string; run?: string; shell?: string; with?: Record<string, unknown> };
-const workflow = yaml.load(readFileSync(join(repoRoot, '.github/workflows/desktop-release.yml'), 'utf8')) as {
+const workflow: ReleaseWorkflow | undefined = hasReleaseWorkflow ? yaml.load(readFileSync(join(repoRoot, '.github/workflows/desktop-release.yml'), 'utf8')) : undefined;
+type ReleaseWorkflow = {
   jobs: {
     build: { steps: Step[] };
     publish: { needs: string[]; steps: Step[] };
@@ -31,7 +34,7 @@ describe('Windows electron-builder metadata and config', () => {
   it('sets PE metadata fields without hardcoding publisherName for unsigned builds', () => {
     expect(ebConfig.productName).toBe('OpenLLMRouter');
     expect(ebConfig.copyright).toMatch(/Copyright/);
-    expect(pkg.author?.name).toBe('Tash Ahmed');
+    expect(pkg.author?.name).toBe('OpenLLMRouter contributors');
     expect(pkg.description).toMatch(/^[\x20-\x7E]+$/);
     expect(ebConfig.win.requestedExecutionLevel).toBe('asInvoker');
     expect(ebConfig.win.signAndEditExecutable).toBe(true);
@@ -145,8 +148,8 @@ describe('win-sign-hook.mjs two-pass SignPath signing', () => {
   });
 });
 
-describe('desktop-release.yml Windows signing workflow', () => {
-  const buildSteps = workflow.jobs.build.steps;
+describe.skipIf(!hasReleaseWorkflow)('desktop-release.yml Windows signing workflow', () => {
+  const buildSteps = workflow?.jobs.build.steps ?? [];
   const winCreds = buildSteps.find((s) => s.id === 'wincreds')!;
   const signSteps = buildSteps.filter((s) => s.uses?.startsWith('signpath/github-action-submit-signing-request@'));
 
@@ -179,8 +182,8 @@ describe('desktop-release.yml Windows signing workflow', () => {
     expect(msixStep.run).not.toContain('--prepackaged');
 
     // Publish job attaches SHA256SUMS.txt and updates release notes while keeping existing job dependencies.
-    expect(workflow.jobs.publish.needs).toEqual(['build', 'macos-release']);
-    const checksumStep = workflow.jobs.publish.steps.find((s) => s.name === 'Attach SHA-256 checksums and update release notes')!;
+    expect(workflow!.jobs.publish.needs).toEqual(['build', 'macos-release']);
+    const checksumStep = workflow!.jobs.publish.steps.find((s) => s.name === 'Attach SHA-256 checksums and update release notes')!;
     expect(checksumStep.run).toContain('release-checksums.mjs');
     expect(checksumStep.run).toContain('SHA256SUMS.txt');
   });

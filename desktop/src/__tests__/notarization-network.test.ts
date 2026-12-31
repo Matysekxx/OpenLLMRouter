@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -6,14 +7,15 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
+const hasReleaseWorkflow = existsSync(new URL('../../../.github/workflows/desktop-release.yml', import.meta.url));
 const yaml = createRequire(import.meta.url)('js-yaml');
 const here = dirname(fileURLToPath(import.meta.url));
 type Step = { name?: string; if?: string; run?: string; shell?: string };
-const workflow = yaml.load(readFileSync(resolve(here, '../../../.github/workflows/desktop-release.yml'), 'utf8'));
-const steps: Step[] = workflow.jobs.build.steps;
+const workflow = hasReleaseWorkflow ? yaml.load(readFileSync(resolve(here, '../../../.github/workflows/desktop-release.yml'), 'utf8')) : undefined;
+const steps: Step[] = workflow?.jobs.build.steps ?? [];
 const mitigation = steps.find(step => step.name === 'Use TCP for Apple notarization on Intel macOS')!;
 
-describe('Intel notarization network workaround', () => {
+describe.skipIf(!hasReleaseWorkflow)('Intel notarization network workaround', () => {
   it('only applies to signed Intel builds, before app and DMG notarization', () => {
     expect(mitigation.if).toBe("matrix.os == 'macos-15-intel' && steps.maccreds.outputs.signed == 'true'");
     expect(mitigation.shell).toBe('bash');

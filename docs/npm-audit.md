@@ -13,6 +13,10 @@ The desktop report marked `cross-spawn`, `tar`, `tinypool`, `vite` and
 `vitest` as critical. These include transitive findings. The counts alone
 do not establish exposure in the deployed router.
 
-Remediation remains open. Review dependency paths with `npm explain <package>`
-in each directory, update the affected dependency chains, then repeat both
-audits and run the build and regression tests before release.
+## Remediation
+
+Updated the workspace lockfile and the desktop Electron, builder, test and
+bundling dependencies. Desktop overrides keep tar, minimatch and semver on
+patched versions. Both follow-up npm audits reported zero findings on
+2026-12-31. The desktop bundle and local tests cover the build scripts.
+Release signing and native installer packaging still require separate testing.

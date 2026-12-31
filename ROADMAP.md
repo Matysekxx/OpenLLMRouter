@@ -8,7 +8,7 @@
 - [ ] Odstranit neaktuální názvy, odkazy a dokumentaci upstreamu.
 - [ ] Zjednodušit konfiguraci a proměnné prostředí.
 - [x] Provést [audit npm závislostí](docs/npm-audit.md).
-- [ ] Vyřešit nálezy auditu v hlavním projektu i v desktopové aplikaci.
+- [x] Vyřešit nálezy auditu v hlavním projektu i v desktopové aplikaci.
 - [ ] Rozdělit příliš rozsáhlé moduly na menší komponenty.
 - [x] Ověřit kompatibilitu existujících databázových migrací.
 
