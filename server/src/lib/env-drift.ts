@@ -109,10 +109,9 @@ export function checkEnvDrift(paths: EnvDriftPaths = {}): EnvDriftReport | null 
   if (!fs.existsSync(envPath) || !fs.existsSync(examplePath)) return null;
 
   try {
-    return compareEnvText(
-      fs.readFileSync(envPath, 'utf8'),
-      fs.readFileSync(examplePath, 'utf8'),
-    );
+    const advanced = path.join(path.dirname(examplePath), '.env.advanced.example');
+    const examples = [examplePath, advanced].filter(file => fs.existsSync(file));
+    return compareEnvText(fs.readFileSync(envPath, 'utf8'), examples.map(file => fs.readFileSync(file, 'utf8')).join('\n'));
   } catch {
     return null;
   }

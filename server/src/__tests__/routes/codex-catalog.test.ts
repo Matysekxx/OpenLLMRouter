@@ -96,11 +96,12 @@ describe('GET /v1/codex/models', () => {
     expect(bySlug.get('auto')).toEqual(['text', 'image']);
   });
 
-  it('lists the same models, with the same context windows, as /v1/models', async () => {
+  it('keeps context windows but excludes synthetic Anthropic aliases', async () => {
     const auth = { Authorization: `Bearer ${getUnifiedApiKey()}` };
     const codex = await get('/v1/codex/models', auth);
     const openai = await get('/v1/models?available=true', auth);
-    const expected = openai.body.data.map((m: any) => [m.id, m.context_window]);
+    const aliases = new Set(['claude-opus-4-5', 'claude-sonnet-4-5', 'claude-haiku-4-5']);
+    const expected = openai.body.data.filter((m: any) => !aliases.has(m.id)).map((m: any) => [m.id, m.context_window]);
     expect(expected.length).toBeGreaterThan(0);
     expect(codex.body.models.map((m: any) => [m.slug, m.context_window])).toEqual(expected);
   });

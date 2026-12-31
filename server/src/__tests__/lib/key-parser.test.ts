@@ -180,9 +180,9 @@ describe('key parser', () => {
   });
 
   it('keeps unknown but key-like values for preview', () => {
-    const result = parseKeysFromFile('ANTHROPIC_API_KEY=sk-ant-test-value\nPORT=3001', 'keys.env');
+    const result = parseKeysFromFile('UNLISTEDVENDOR_API_KEY=sk-ant-test-value\nPORT=3001', 'keys.env');
     expect(result.keys).toEqual([
-      { rawKey: 'ANTHROPIC_API_KEY=sk-ant-test-value', prefix: 'ANTHROPIC_', platform: null },
+      { rawKey: 'UNLISTEDVENDOR_API_KEY=sk-ant-test-value', prefix: 'UNLISTEDVENDOR_', platform: null },
     ]);
     expect(result.skipped).toEqual(['PORT: value does not look like an API key']);
   });

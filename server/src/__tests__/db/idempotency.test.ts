@@ -1,3 +1,6 @@
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
+import { unlinkSync } from 'node:fs';
 import { describe, it, expect } from 'vitest';
 import { initDb } from '../../db/index.js';
 
@@ -6,10 +9,10 @@ import { initDb } from '../../db/index.js';
  * physical database file should produce identical state.
  */
 describe('Migration idempotency', () => {
-  it('initDb on a fresh in-memory DB then re-run produces identical row counts', () => {
+  it('initDb on a fresh file DB then re-run produces identical row counts', () => {
     process.env.ENCRYPTION_KEY = '0'.repeat(64);
     // Use a single shared file so both inits hit the same DB.
-    const tmpPath = `/tmp/freeapi-idempotency-${Date.now()}.db`;
+    const tmpPath = join(tmpdir(), `openllmrouter-idempotency-${Date.now()}.db`);
 
     const db1 = initDb(tmpPath);
     const before = {
@@ -39,6 +42,7 @@ describe('Migration idempotency', () => {
       `).get() as { c: number }).c,
     };
     db2.close();
+    unlinkSync(tmpPath);
 
     expect(after).toEqual(before);
     expect(after.orphanFallbacks).toBe(0);

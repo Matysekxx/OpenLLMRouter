@@ -146,7 +146,7 @@ describe('Wrapped year video routes', () => {
           id: 'AbCdEf123456', status: 'queued', position: 2, etaSeconds: 900,
           expiresAt: '2027-01-07T00:00:00.000Z',
           shareUrl: 'http://localhost:3001',
-          ownerUrl: 'http://localhost:3001',
+          ownerUrl: 'http://localhost:3001/#key=ownerkeyownerkeyownerkey12',
           ownerKey: 'ownerkeyownerkeyownerkey12',
         }), { status: 202, headers: { 'Content-Type': 'application/json' } });
       }
