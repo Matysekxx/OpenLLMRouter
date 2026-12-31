@@ -22,6 +22,7 @@ future rewrite in Rust or Go.
 - **Gemini native proxy (`/v1beta`)** — removed (`server/src/routes/gemini.ts`); `GoogleProvider` remains active for `/v1/*`.
 - **Ollama emulation (`ollamaRouter`)** — removed (`server/src/routes/ollama.ts`); `ollama` Cloud provider remains active for `/v1/*`.
 - **Decision / classifier API (`/api/decisions`)** — removed (`server/src/routes/decisions.ts`).
+- **Moderation (`/v1/moderations`)** — removed (`server/src/routes/moderation.ts`).
 
 *Kept by decision:* Built-in **Playground & conversations** (`/api/conversations`) for testing, **`GoogleProvider`**, and **`ollama` Cloud provider**.
 
@@ -33,8 +34,7 @@ None of these are required for an LLM gateway server + configuration UI:
 2. **Media generation (`/api/media`)** — image, video, audio, TTS, and STT routes (`services/media*.ts`, `stackbilt`, `toshiv`, `varosity`, `speechify`, `rime`, `freetts`, `speechflow`, `sttai`, `replicavox`, `typecast`, `cartesia`, `hfspaces`, `apify`, `cloudinary`).
 3. **Web search (`/api/search`)** — 11 search engine integrations (`tavily`, `exa`, `firecrawl`, `linkup`, `parallel`, `keenable`, `outcrawl`, `tinyfish`, `serpapi`, `serpsearch`, `brave`).
 4. **Decision / classifier backend services & providers** — `halx`, `aisense`, `classifierdev`, `tanod`, `nyckel`, `apiverve`, `routing-decision.ts`, `services/decision.ts`.
-5. **Moderation (`/v1/moderation`)** — `server/src/routes/moderation.ts`.
-6. **`cli/` interactive wizard** — keep only if users run `openllmrouter` locally to configure Codex/Claude.
+5. **`cli/` interactive wizard** — keep only if users run `openllmrouter` locally to configure Codex/Claude.
 
 ## Recommended rewrite sequence
 

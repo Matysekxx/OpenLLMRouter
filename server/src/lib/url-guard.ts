@@ -246,7 +246,19 @@ export async function assessProviderUrl(rawUrl: string, opts: AssessOptions = {}
     addresses = ['127.0.0.1', '::1'];
   } else {
     try {
-      addresses = await (opts.resolve ?? defaultResolve)(hostname);
+      if (opts.allowUnresolved && !opts.resolve) {
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        try {
+          addresses = await Promise.race([
+            defaultResolve(hostname),
+            new Promise<string[]>(resolve => { timer = setTimeout(() => resolve([]), 1500); }),
+          ]);
+        } finally {
+          if (timer) clearTimeout(timer);
+        }
+      } else {
+        addresses = await (opts.resolve ?? defaultResolve)(hostname);
+      }
     } catch {
       addresses = [];
     }

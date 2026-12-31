@@ -96,6 +96,7 @@ function attachRouteReason(
   explicitModel: string | null | undefined,
   requireVision: boolean,
   requireTools: boolean,
+  requireReasoning: boolean,
   requireStructured: boolean,
   estimatedTokens: number,
   skippedCount: number,
@@ -117,6 +118,7 @@ function attachRouteReason(
     gates: {
       vision: requireVision,
       tools: requireTools,
+      reasoning: requireReasoning,
       structured: requireStructured,
       estimatedTokens,
     },
@@ -354,11 +356,16 @@ export interface RouteSelectionReason {
   gates: {
     vision: boolean;
     tools: boolean;
+    reasoning: boolean;
     structured: boolean;
     estimatedTokens: number;
   };
   skippedCount: number;
   summary: string;
+}
+
+export function isReasoningModelId(modelId: string): boolean {
+  return /(?:^|[/:_-])(o1|o3|o4|r1|qwq|reasoner|reasoning|thinking|think)(?:$|[/:._-])/i.test(modelId);
 }
 
 export interface RouteResult {
@@ -2689,7 +2696,7 @@ export function routeRequest(...args: Parameters<typeof walkChain>): RouteResult
   return withWalkReads(() => walkChain(...args));
 }
 
-function walkChain(estimatedTokens = 1000, skipKeys?: Set<string>, preferredModelDbId?: number, requireVision = false, requireTools = false, skipModels?: Set<number>, prefetchedChain?: ChainRow[], requireStructured = false, skipPlatforms?: Set<string>, exactOutputReserve = 0, task?: 'code' | 'chat', strategyOverride?: PresetStrategy, explicitModel?: string | null): RouteResult {
+function walkChain(estimatedTokens = 1000, skipKeys?: Set<string>, preferredModelDbId?: number, requireVision = false, requireTools = false, skipModels?: Set<number>, prefetchedChain?: ChainRow[], requireStructured = false, skipPlatforms?: Set<string>, exactOutputReserve = 0, task?: 'code' | 'chat', strategyOverride?: PresetStrategy, explicitModel?: string | null, requireReasoning = false): RouteResult {
   const db = getDb();
 
   const rawChain = prefetchedChain ?? getActiveChain(db);
@@ -2875,6 +2882,17 @@ function walkChain(estimatedTokens = 1000, skipKeys?: Set<string>, preferredMode
   servingChain.sort((a, b) => tierRank(a) - tierRank(b));
   servingChain.push(...toolDeferred);
 
+  // Softly prioritize reasoning-capable models when requested without emptying the pool.
+  if (requireReasoning) {
+    const reasoningFirst: ChainRow[] = [];
+    const nonReasoning: ChainRow[] = [];
+    for (const row of servingChain) {
+      (row.model_db_id === preferredModelDbId || isReasoningModelId(row.model_id) ? reasoningFirst : nonReasoning).push(row);
+    }
+    servingChain.length = 0;
+    servingChain.push(...reasoningFirst, ...nonReasoning);
+  }
+
   // Track effective Google targets already ruled out this request (#2622):
   // when Google transparently redirects one Gemini ID to another (e.g.
   // gemini-3.5-flash -> gemini-3.6-flash), ruling out either ID should also
@@ -2972,7 +2990,7 @@ function walkChain(estimatedTokens = 1000, skipKeys?: Set<string>, preferredMode
     // can serve right now — in which case we fall through to the next model in
     // the sorted chain for THIS request (no explicit penalty needed).
     const route = selectKeyForModel(entry, estimatedTokens, skipKeys, diag, { atCap, pausedRoutes });
-    if (route) return attachRouteReason(entry, route, strategy, strictFreeOnly, preferredModelDbId, explicitModel, requireVision, requireTools, requireStructured, estimatedTokens, diag.length);
+    if (route) return attachRouteReason(entry, route, strategy, strictFreeOnly, preferredModelDbId, explicitModel, requireVision, requireTools, requireReasoning, requireStructured, estimatedTokens, diag.length);
   }
 
   // Nothing is free, but some keys are only busy (#2401): wait for one instead of
@@ -2981,7 +2999,7 @@ function walkChain(estimatedTokens = 1000, skipKeys?: Set<string>, preferredMode
   if (!skipKeys?.has(NO_KEY_QUEUE)) {
     for (const entry of atCap) {
       const route = selectKeyForModel(entry, estimatedTokens, skipKeys, undefined, { queue: true });
-      if (route) return attachRouteReason(entry, route, strategy, strictFreeOnly, preferredModelDbId, explicitModel, requireVision, requireTools, requireStructured, estimatedTokens, diag.length);
+      if (route) return attachRouteReason(entry, route, strategy, strictFreeOnly, preferredModelDbId, explicitModel, requireVision, requireTools, requireReasoning, requireStructured, estimatedTokens, diag.length);
     }
   }
 

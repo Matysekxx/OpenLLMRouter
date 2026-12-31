@@ -8,7 +8,7 @@ import { Router } from 'express';
 import type { Request, Response } from 'express';
 import { z } from 'zod';
 import { getDb } from '../db/index.js';
-import { getAllPenalties, getRoutingScores, getRoutingStrategy, setRoutingStrategy, setCustomWeights, getExploreEnabled, setExploreEnabled, getPeakHoursConfig, setPeakHoursConfig, getActiveRoutingWeights, getKeySelectionStrategy, setKeySelectionStrategy } from '../services/router.js';
+import { getAllPenalties, getRoutingScores, getRoutingStrategy, setRoutingStrategy, setCustomWeights, getExploreEnabled, setExploreEnabled, getPeakHoursConfig, setPeakHoursConfig, getActiveRoutingWeights, getKeySelectionStrategy, setKeySelectionStrategy, routeRequest } from '../services/router.js';
 import { BANDIT_PRESETS, intelligenceComposite, isValidTimezone, type RoutingStrategy } from '../services/scoring.js';
 import { effectiveMonthlyBudget, monthlyBudgetScore, parseBudget } from '../lib/budget.js';
 import { getModelGroups } from '../services/model-groups.js';
@@ -849,4 +849,68 @@ fallbackRouter.get('/rate-limit-usage', (_req: Request, res: Response) => {
   });
 
   res.json({ generatedAtMs: now, rows });
+});
+
+const explainRouteSchema = z.object({
+  estimatedTokens: z.number().int().positive().max(2_000_000).optional(),
+  requireVision: z.boolean().optional(),
+  requireTools: z.boolean().optional(),
+  requireReasoning: z.boolean().optional(),
+  requireStructured: z.boolean().optional(),
+  explicitModel: z.string().min(1).max(256).optional(),
+});
+
+// Dry-run route explanation without making an upstream call or leaking credentials.
+fallbackRouter.post('/explain', (req: Request, res: Response) => {
+  const parsed = explainRouteSchema.safeParse(req.body ?? {});
+  if (!parsed.success) {
+    res.status(400).json({ error: { message: parsed.error.issues.map(e => e.message).join(', '), type: 'invalid_request_error' } });
+    return;
+  }
+  const {
+    estimatedTokens = 1000,
+    requireVision = false,
+    requireTools = false,
+    requireReasoning = false,
+    requireStructured = false,
+    explicitModel,
+  } = parsed.data;
+  try {
+    const route = routeRequest(
+      estimatedTokens,
+      undefined,
+      undefined,
+      requireVision,
+      requireTools,
+      undefined,
+      undefined,
+      requireStructured,
+      undefined,
+      0,
+      undefined,
+      undefined,
+      explicitModel ?? null,
+      requireReasoning,
+    );
+    try {
+      res.json({
+        selected: {
+          platform: route.platform,
+          modelId: route.modelId,
+          displayName: route.displayName,
+          contextWindow: route.contextWindow,
+        },
+        selectionReason: route.selectionReason ?? null,
+      });
+    } finally {
+      route.release?.();
+    }
+  } catch (err) {
+    const routeErr = err as { message?: string; diagnostics?: string[] };
+    res.json({
+      selected: null,
+      error: routeErr.message ?? 'No route available',
+      diagnostics: routeErr.diagnostics ?? [],
+    });
+  }
 });

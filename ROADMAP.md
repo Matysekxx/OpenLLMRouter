@@ -43,7 +43,7 @@
 
 - [ ] Refaktorovat existující router a fallback engine.
 - [x] Přidat striktní režim free-only bez přechodu na placený model.
-- [ ] Zohledňovat tools, vision, reasoning a kontextové okno.
+- [x] Zohledňovat tools, vision, reasoning a kontextové okno.
 - [ ] Vylepšit modelové skupiny a automatické rozpoznávání checkpointů.
 - [ ] Zohledňovat skutečné sdílené kvóty poskytovatelů.
 - [x] Vylepšit circuit breaker a Retry-After.

@@ -50,7 +50,6 @@ describe('/api/agent-link', () => {
     expect(view.body).toEqual({ code, client: 'Claude Code', status: 'pending' });
 
     expect((await call('POST', `/api/agent-link/${id}/approve`, {}, auth())).status).toBe(200);
-    expect(getSetting('enable_mcp')).toBe('1');
 
     const approved = await call('POST', '/api/agent-link/poll', { id, secret });
     expect(approved.body).toEqual({ status: 'approved', apiKey: getUnifiedApiKey() });

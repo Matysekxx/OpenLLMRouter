@@ -32,7 +32,7 @@ import {
   getCompressionConfig,
   setCompressionConfig,
 } from '../services/compression/config.js';
-import { getHeadroomThresholds, setHeadroomThresholds, getTaskWeightShare, setTaskWeightShare, getMinReliabilityFloor, setMinReliabilityFloor, isProviderMomentAttributionEnabled, setProviderMomentAttribution } from '../services/router.js';
+import { getHeadroomThresholds, setHeadroomThresholds, getTaskWeightShare, setTaskWeightShare, getMinReliabilityFloor, setMinReliabilityFloor, isProviderMomentAttributionEnabled, setProviderMomentAttribution, isStrictFreeOnlyEnabled, setStrictFreeOnlyEnabled } from '../services/router.js';
 import { z } from 'zod';
 import { getAppVersion } from '../lib/app-version.js';
 import {
@@ -845,4 +845,29 @@ settingsRouter.post('/proxy/test', async (req: Request, res: Response) => {
       : getFetchRelayToken(),
   });
   res.json(result);
+});
+
+settingsRouter.get('/strict-free-only', (_req: Request, res: Response) => {
+  res.json({
+    enabled: isStrictFreeOnlyEnabled(),
+    envOverride: process.env.ROUTER_STRICT_FREE_ONLY !== undefined,
+  });
+});
+
+settingsRouter.put('/strict-free-only', (req: Request, res: Response) => {
+  const parsed = z.object({ enabled: z.boolean() }).strict().safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({
+      error: {
+        message: 'Expected strict boolean field: { enabled: boolean }',
+        type: 'invalid_request_error',
+      },
+    });
+    return;
+  }
+  setStrictFreeOnlyEnabled(parsed.data.enabled);
+  res.json({
+    enabled: isStrictFreeOnlyEnabled(),
+    envOverride: process.env.ROUTER_STRICT_FREE_ONLY !== undefined,
+  });
 });

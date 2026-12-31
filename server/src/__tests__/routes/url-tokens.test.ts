@@ -101,10 +101,6 @@ describe('revocable URL-token aliases', () => {
     expect(responses.body.object).toBe('response');
     expect(responses.body.output_text).toBe('headerless response');
 
-    const ollamaTags = await request(app, 'GET', `/v1/t/${minted.body.token}/api/tags`);
-    expect(ollamaTags.status).toBe(200);
-    expect(ollamaTags.body.models.length).toBeGreaterThan(0);
-
     const revoked = await request(app, 'DELETE', `/api/settings/url-tokens/${minted.body.id}`, undefined, {
       Authorization: `Bearer ${dashboardToken}`,
     });

@@ -282,36 +282,6 @@ describe('client profiles (#411)', () => {
     });
   });
 
-  describe('the Gemini surface (/v1beta) honors profile keys', () => {
-    const geminiBody = {
-      contents: [{ role: 'user', parts: [{ text: 'hi' }] }],
-      systemInstruction: { parts: [{ text: 'caller instructions' }] },
-    };
-    const geminiPath = '/v1beta/models/gemini-2.5-flash:generateContent';
-
-    it('accepts a profile key and injects the enforced prompt first', async () => {
-      const created = await createProfile('gemini-bot', 'ENFORCED PROMPT');
-      const { status } = await request(app, 'POST', geminiPath, {
-        token: created.key, body: geminiBody,
-      });
-      expect(status).toBe(200);
-      const sent = seenMessages[0];
-      expect(sent[0]).toMatchObject({ role: 'system', content: 'ENFORCED PROMPT' });
-      expect(sent.some(m => m.role === 'system' && m.content === 'caller instructions')).toBe(true);
-    });
-
-    it('a disabled profile key gets 401 on /v1beta too', async () => {
-      const created = await createProfile('gemini-off', 'x');
-      await request(app, 'PATCH', `/api/client-profiles/${created.id}`, {
-        token: dashToken, body: { enabled: false },
-      });
-      const { status } = await request(app, 'POST', geminiPath, {
-        token: created.key, body: geminiBody,
-      });
-      expect(status).toBe(401);
-    });
-  });
-
   // #1890: per-session memory that is replayed into a later request must stay
   // with the credential that produced it. Two callers collide on the session
   // key whenever they open with the same text or send the same x-session-id.
