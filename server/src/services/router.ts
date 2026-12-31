@@ -62,12 +62,12 @@ export function isStrictFreeOnlyEnabled(): boolean {
   const env = process.env.ROUTER_STRICT_FREE_ONLY?.trim().toLowerCase();
   if (env === '1' || env === 'true' || env === 'yes' || env === 'on') return true;
   if (env === '0' || env === 'false' || env === 'no' || env === 'off') return false;
-  const setting = dbGetSetting(STRICT_FREE_ONLY_SETTING)?.trim().toLowerCase();
+  const setting = getSetting(STRICT_FREE_ONLY_SETTING)?.trim().toLowerCase();
   return setting === '1' || setting === 'true' || setting === 'yes' || setting === 'on';
 }
 
 export function setStrictFreeOnlyEnabled(enabled: boolean): void {
-  dbSetSetting(STRICT_FREE_ONLY_SETTING, enabled ? '1' : '0');
+  setSetting(STRICT_FREE_ONLY_SETTING, enabled ? '1' : '0');
 }
 
 function loadCatalogPricingIndex(db: Db): Map<string, string> {
