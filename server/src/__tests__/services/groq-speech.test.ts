@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { initDb, getDb } from '../../db/index.js';
 import { encrypt } from '../../lib/crypto.js';
 import { MEDIA_PLATFORMS, runSpeech } from '../../services/media.js';
-import { applyCatalog } from '../../services/catalog-sync.js';
+import { applyCatalog } from '../legacy-catalog.js';
 
 const models = ['canopylabs/orpheus-v1-english', 'canopylabs/orpheus-arabic-saudi'];
 function wav() {

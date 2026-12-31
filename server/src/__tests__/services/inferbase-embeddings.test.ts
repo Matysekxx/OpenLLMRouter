@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getDb, initDb } from '../../db/index.js';
 import { encrypt } from '../../lib/crypto.js';
 import { EMBEDDING_PLATFORMS, runEmbeddings } from '../../services/embeddings.js';
-import { applyCatalog } from '../../services/catalog-sync.js';
+import { applyCatalog } from '../legacy-catalog.js';
 
 const models = [
   ['nvidia-nemotron-3-embed-8b', 4096],

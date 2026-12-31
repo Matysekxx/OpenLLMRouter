@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { initDb, getDb } from '../../db/index.js';
 import { encrypt } from '../../lib/crypto.js';
 import { runImageGeneration, runTranscription, MEDIA_PLATFORMS, TRANSCRIPTION_PLATFORMS } from '../../services/media.js';
-import { applyCatalog } from '../../services/catalog-sync.js';
+import { applyCatalog } from '../legacy-catalog.js';
 import { clearAllCooldowns } from '../../services/ratelimit.js';
 
 const imageModel = 'agnes-image-2-5-flash:free';

@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { initDb, getDb } from '../../db/index.js';
 import { encrypt } from '../../lib/crypto.js';
 import { MEDIA_PLATFORMS, runSpeech } from '../../services/media.js';
-import { applyCatalog } from '../../services/catalog-sync.js';
+import { applyCatalog } from '../legacy-catalog.js';
 import { isBuiltinDiscoveryEligible } from '../../services/builtin-model-discovery.js';
 
 const defaults = [
@@ -79,11 +79,11 @@ describe('ElectronHub speech and Plugsky catalog integration', () => {
     await expect(runSpeech(models[0], { input: 'Hi' })).rejects.toMatchObject({ status: 429, retryAfterMs: 30_000 });
   });
 
-  it('has no Plugsky seeds or automatic discovery; ingests chat and speech separately', () => {
+  it('allows Plugsky discovery without seeds and ingests chat and speech separately', () => {
     const db = getDb();
     expect(MEDIA_PLATFORMS.has('electronhub')).toBe(true);
     expect(db.prepare("SELECT COUNT(*) AS n FROM models WHERE platform='plugsky'").get()).toEqual({ n: 0 });
-    expect(isBuiltinDiscoveryEligible(db, 'plugsky')).toBe(false);
+    expect(isBuiltinDiscoveryEligible(db, 'plugsky')).toBe(true);
     const row = (platform: string, modelId: string) => ({ platform, modelId, displayName: modelId, intelligenceRank: 50, speedRank: 50, sizeLabel: '', limits: { rpm: null, rpd: null, tpm: null, tpd: null }, monthlyTokenBudget: 'Shared free quota', contextWindow: 131072, enabled: true, supportsVision: false, supportsTools: false });
     const counts = applyCatalog(db, {
       version: '2099.01.01', generatedAt: new Date().toISOString(), tier: 'live', quirks: [],

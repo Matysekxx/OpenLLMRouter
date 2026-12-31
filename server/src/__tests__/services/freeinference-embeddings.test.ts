@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getDb, initDb } from '../../db/index.js';
 import { encrypt } from '../../lib/crypto.js';
 import { EMBEDDING_PLATFORMS, runEmbeddings } from '../../services/embeddings.js';
-import { applyCatalog } from '../../services/catalog-sync.js';
+import { applyCatalog } from '../legacy-catalog.js';
 
 const vector = (value = 0.1) => Array(1024).fill(value);
 const row = { platform: 'freeinference', modelId: 'bge-m3', family: 'bge-m3', displayName: 'BGE-M3', dimensions: 1024, maxInputTokens: 8192, priority: 1, enabled: true, quotaLabel: 'Shared daily research quota' };

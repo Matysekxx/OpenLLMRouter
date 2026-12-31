@@ -1,6 +1,6 @@
 import { beforeEach, it, expect } from 'vitest';
 import { initDb, getDb, setSetting } from '../../db/index.js';
-import { applyCatalog } from '../../services/catalog-sync.js';
+import { applyCatalog } from '../legacy-catalog.js';
 import { upsertModelOverrides, applyModelOverrides, getModelOverrides } from '../../services/model-state.js';
 
 const model = {

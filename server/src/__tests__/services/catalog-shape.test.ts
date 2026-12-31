@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { catalogShapeProblems } from '../../services/catalog-sync.js';
+import { catalogShapeProblems } from '../legacy-catalog.js';
 
 // #1566: a rejected catalog payload used to fail as one opaque line
 // ("catalog payload has unexpected shape") with no indication of WHICH

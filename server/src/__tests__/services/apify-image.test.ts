@@ -3,7 +3,7 @@ import { initDb, getDb } from '../../db/index.js';
 import { encrypt } from '../../lib/crypto.js';
 import { proxyFetch } from '../../lib/proxy.js';
 import { apifyImage } from '../../services/media-apify.js';
-import { applyCatalog } from '../../services/catalog-sync.js';
+import { applyCatalog } from '../legacy-catalog.js';
 import { listMediaModels, runImageGeneration, runVideoGeneration } from '../../services/media.js';
 import { clearAllCooldowns } from '../../services/ratelimit.js';
 

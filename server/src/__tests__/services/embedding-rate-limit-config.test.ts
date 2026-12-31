@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { initDb, getDb } from '../../db/index.js';
 import { encrypt } from '../../lib/crypto.js';
 import { registerCustomEmbeddingModel } from '../../services/embeddings.js';
-import { catalogShapeProblems } from '../../services/catalog-sync.js';
+import { catalogShapeProblems } from '../legacy-catalog.js';
 
 beforeEach(() => {
   process.env.ENCRYPTION_KEY = '0'.repeat(64);

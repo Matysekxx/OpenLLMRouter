@@ -1,7 +1,7 @@
 import { describe,it,expect,vi,afterEach } from 'vitest';
 import {createApp} from '../../app.js';
 import {initDb,getDb,getUnifiedApiKey} from '../../db/index.js';
-import {applyCatalog} from '../../services/catalog-sync.js';
+import {applyCatalog} from '../legacy-catalog.js';
 import {autoRegistrable} from '../../services/builtin-model-discovery.js';
 import {listSpecialists} from '../../services/specialist-text.js';
 import {encrypt} from '../../lib/crypto.js';

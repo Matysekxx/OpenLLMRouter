@@ -1,12 +1,13 @@
-import { specialistTask, type SpecialistRow } from './specialist-text.js';
+import type { CatalogModel } from '../services/legacy-catalog-model.js';
+import { specialistTask, type SpecialistRow } from '../services/specialist-text.js';
 import { isToolcallDecision } from '../lib/specialist-ids.js';
 import type { Db } from '../db/types.js';
 import { getDb, getSetting } from '../db/index.js';
 import { hasProvider } from '../providers/index.js';
-import { MEDIA_PLATFORMS, TRANSCRIPTION_PLATFORMS, VIDEO_PLATFORMS } from './media.js';
-import { SEARCH_ENGINE_PLATFORMS, SEARCH_MODALITY } from './search.js';
-import { DECISION_MODALITY, CATALOG_DECISION_PLATFORMS } from './decision.js';
-import { EMBEDDING_PLATFORMS } from './embeddings.js';
+import { MEDIA_PLATFORMS, TRANSCRIPTION_PLATFORMS, VIDEO_PLATFORMS } from '../services/media.js';
+import { SEARCH_ENGINE_PLATFORMS, SEARCH_MODALITY } from '../services/search.js';
+import { DECISION_MODALITY, CATALOG_DECISION_PLATFORMS } from '../services/decision.js';
+import { EMBEDDING_PLATFORMS } from '../services/embeddings.js';
 import type { Platform } from '@openllmrouter/shared/types.js';
 import {
   applyAllModelOverrides,
@@ -16,8 +17,8 @@ import {
   isCatalogModelTombstoned,
   reinstateUpstreamRetiredCatalogModel,
   acknowledgeUpstreamRetirements,
-} from './model-state.js';
-import { ensureAllModelsInProfiles } from './profile-models.js';
+} from '../services/model-state.js';
+import { ensureAllModelsInProfiles } from '../services/profile-models.js';
 import { resolveCatalogCapabilities } from '../lib/model-capabilities.js';
 
 // Generative-media modalities are routed into the separate media_models table
@@ -35,34 +36,6 @@ interface CatalogQuirk {
   body: string;
   severity: 'blocker' | 'warning' | 'info';
   targets: { platform: string | null; modelGlob: string | null }[];
-}
-
-interface CatalogModel {
-  platform: string;
-  modelId: string;
-  displayName: string;
-  intelligenceRank: number;
-  speedRank: number;
-  sizeLabel: string;
-  limits: { rpm: number | null; rpd: number | null; tpm: number | null; tpd: number | null };
-  monthlyTokenBudget: string | null;
-  contextWindow: number | null;
-  enabled: boolean;
-  /** Per platform+model. Absent/null = not checked for this row (#2260): the
-   *  app then fills it from lib/model-capabilities.ts, true only where the
-   *  vendor documents it. An explicit false always stays false. */
-  supportsVision?: boolean | null;
-  supportsTools?: boolean | null;
-  /** 'text' (default/absent) routes to the chat `models` table; 'image'/'audio'
-   *  route to the separate `media_models` table. */
-  modality?: string;
-  /** Short display note for media models (e.g. "Keyless - up to 1024x1024"). */
-  mediaNote?: string;
-  /** Adapter request flavor for media rows, where one platform hosts more than
-   *  one deployment style (cloudflare images: absent/'json' = JSON body,
-   *  'multipart' = form-data, which the FLUX.2 family requires). Mirrors the
-   *  same field on CatalogTranscriptionModel and lands in meta_json. */
-  requestStyle?: string | null;
 }
 
 interface CatalogEmbedding {
@@ -190,14 +163,7 @@ interface Catalog {
   quirks: CatalogQuirk[];
 }
 
-export interface SyncResult {
-  ok: boolean;
-  action: 'applied' | 'up_to_date' | 'skipped_older' | 'error';
-  version?: string;
-  tier?: string;
-  detail?: string;
-  counts?: { updated: number; inserted: number; removed: number; skippedUnknownPlatform: number; quirks: number };
-}
+interface ApplyCounts { updated: number; inserted: number; removed: number; skippedUnknownPlatform: number; quirks: number }
 
 /**
  * Why a payload is not a Catalog (#1566): the bare boolean behind isCatalog
@@ -401,31 +367,7 @@ function catalogPlatforms(catalog: Catalog): Set<string> {
   return platforms;
 }
 
-let appliedPlatformsCache: { raw: string; platforms: Set<string> } | null = null;
-
-/**
- * Platforms the catalog applied on this install manages (see catalogPlatforms),
- * read from the cached verified document. Empty when no catalog has been
- * applied yet. Built-in model discovery treats every platform in here as off
- * limits, so the audited catalog, not an upstream /models list, decides what
- * those providers serve.
- */
-export function appliedCatalogPlatforms(db: Db): Set<string> {
-  const row = db.prepare('SELECT value FROM settings WHERE key = ?').get(SETTING_APPLIED_JSON) as { value: string } | undefined;
-  const raw = row?.value ?? '';
-  if (appliedPlatformsCache && appliedPlatformsCache.raw === raw) return appliedPlatformsCache.platforms;
-  let platforms = new Set<string>();
-  if (raw) {
-    try {
-      const parsed: unknown = JSON.parse(raw);
-      if (isCatalog(parsed)) platforms = catalogPlatforms(parsed);
-    } catch { /* an unreadable cache manages nothing; the DB checks still apply */ }
-  }
-  appliedPlatformsCache = { raw, platforms };
-  return platforms;
-}
-
-export function applyCatalog(db: Db, catalog: Catalog): NonNullable<SyncResult['counts']> {
+export function applyCatalog(db: Db, catalog: Catalog): ApplyCounts {
   // One transaction for the whole apply (#1047): the body runs hundreds of
   // individual statements, and under WAL each one outside a transaction is its
   // own commit + fsync executed on the event loop. On slow storage that made
@@ -484,7 +426,7 @@ function previouslyDisabledRows(db: Db): Set<string> {
   return keys;
 }
 
-function applyCatalogInner(db: Db, catalog: Catalog): NonNullable<SyncResult['counts']> {
+function applyCatalogInner(db: Db, catalog: Catalog): ApplyCounts {
   const counts = { updated: 0, inserted: 0, removed: 0, skippedUnknownPlatform: 0, quirks: 0 };
   // Read once: the applied-version settings are only written after this
   // transaction returns, so they cannot change underneath the loop.

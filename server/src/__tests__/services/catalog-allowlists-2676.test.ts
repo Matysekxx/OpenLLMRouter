@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getDb, initDb, setSetting } from '../../db/index.js';
 import { encrypt } from '../../lib/crypto.js';
-import { applyCatalog, reapplyCachedCatalog } from '../../services/catalog-sync.js';
+import { applyCatalog, reapplyCachedCatalog } from '../legacy-catalog.js';
 import { runEmbeddings } from '../../services/embeddings.js';
 import { runImageGeneration } from '../../services/media.js';
 import { clearCooldownsForKey } from '../../services/ratelimit.js';

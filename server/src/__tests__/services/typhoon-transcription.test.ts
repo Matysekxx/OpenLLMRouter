@@ -3,7 +3,7 @@ import { initDb, getDb } from '../../db/index.js';
 import { encrypt } from '../../lib/crypto.js';
 import { runTranscription, TRANSCRIPTION_PLATFORMS } from '../../services/media.js';
 import { clearCooldownsForKey, isOnCooldown } from '../../services/ratelimit.js';
-import { applyCatalog } from '../../services/catalog-sync.js';
+import { applyCatalog } from '../legacy-catalog.js';
 import { isBuiltinDiscoveryEligible } from '../../services/builtin-model-discovery.js';
 
 const models = ['typhoon-asr-realtime', 'typhoon-isan-asr-realtime'];
@@ -28,12 +28,12 @@ describe('Typhoon transcription and catalog integration', () => {
   });
   afterEach(() => vi.restoreAllMocks());
 
-  it('has no bundled models or automatic discovery that could bypass catalog gating', () => {
+  it('allows Typhoon discovery without bundling chat or speech models', () => {
     const db = getDb();
     expect(TRANSCRIPTION_PLATFORMS.has('typhoon')).toBe(true);
     expect(db.prepare("SELECT COUNT(*) AS n FROM models WHERE platform='typhoon'").get()).toEqual({ n: 0 });
     expect(db.prepare("SELECT COUNT(*) AS n FROM media_models WHERE platform='typhoon'").get()).toEqual({ n: 0 });
-    expect(isBuiltinDiscoveryEligible(db, 'typhoon')).toBe(false);
+    expect(isBuiltinDiscoveryEligible(db, 'typhoon')).toBe(true);
   });
 
   it.each(models)('posts multipart file/model and normalizes %s', async model => {

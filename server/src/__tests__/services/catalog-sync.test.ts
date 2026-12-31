@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeAll } from 'vitest';
 import { initDb, getDb, setSetting, getSetting } from '../../db/index.js';
-import { applyCatalog, reapplyCachedCatalog, MIN_CATALOG_VERSION } from '../../services/catalog-sync.js';
+import { applyCatalog, reapplyCachedCatalog, MIN_CATALOG_VERSION } from '../legacy-catalog.js';
 import { runMigrationsSync } from '../../db/migrate/runner.js';
 import {
   getCatalogModelTombstone,

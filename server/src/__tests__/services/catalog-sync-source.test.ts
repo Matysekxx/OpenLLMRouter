@@ -2,7 +2,7 @@ import { describe, it, expect, beforeAll } from 'vitest';
 import type { Express } from 'express';
 import { createApp } from '../../app.js';
 import { initDb, getDb } from '../../db/index.js';
-import { applyCatalog } from '../../services/catalog-sync.js';
+import { applyCatalog } from '../legacy-catalog.js';
 import { applyDeclarativeConfig } from '../../services/declarative-config.js';
 import { mintDashboardToken, isGatedApiPath } from '../helpers/auth.js';
 

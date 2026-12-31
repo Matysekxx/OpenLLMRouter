@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { acceptsFreeAlias, localCatalogStatus } from '../server/src/services/local-catalog.ts';
 
 for (const [platform, id] of [
@@ -37,8 +37,11 @@ test('local catalog counts enabled rows and ignores remote settings', () => {
 });
 
 test('no hosted catalog scheduler, activation or dashboard billing calls', () => {
+  for (const file of ['server/src/services/catalog-sync.ts', 'server/src/scripts/export-catalog.ts']) {
+    assert.equal(existsSync(new URL('../' + file, import.meta.url)), false, file);
+  }
   for (const file of ['server/src/index.ts','server/src/app.ts','desktop/src/server-host.ts',
-    'server/src/services/catalog-sync.ts','server/src/services/declarative-config.ts',
+    'server/src/services/local-catalog.ts','server/src/services/declarative-config.ts',
     'client/src/App.tsx','client/src/components/keys/edit-models-dialog.tsx']) {
     assert.doesNotMatch(readFileSync(new URL('../' + file, import.meta.url), 'utf8'),
       /startCatalogSync|activateConfiguredLicense|api\.openllmrouter\.co|\/api\/premium|usePremium|syncCatalog\(/, file);

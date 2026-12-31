@@ -3,7 +3,7 @@ import { getDb, initDb } from '../../db/index.js';
 import { encrypt } from '../../lib/crypto.js';
 import { parseKeysFromFile } from '../../lib/key-parser.js';
 import { getProvider } from '../../providers/index.js';
-import { applyCatalog } from '../../services/catalog-sync.js';
+import { applyCatalog } from '../legacy-catalog.js';
 import { runDecision } from '../../services/decision.js';
 import { runEmbeddings } from '../../services/embeddings.js';
 import { runRerank } from '../../services/rerank.js';

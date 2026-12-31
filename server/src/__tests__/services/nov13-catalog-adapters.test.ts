@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { initDb, getDb } from '../../db/index.js';
 import { encrypt } from '../../lib/crypto.js';
-import { applyCatalog } from '../../services/catalog-sync.js';
+import { applyCatalog } from '../legacy-catalog.js';
 import { runEmbeddings } from '../../services/embeddings.js';
 import { CATALOG_DECISION_PLATFORMS, runDecision } from '../../services/decision.js';
 import { runTranscription, TRANSCRIPTION_PLATFORMS } from '../../services/media.js';

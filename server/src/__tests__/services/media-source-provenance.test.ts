@@ -3,7 +3,7 @@ import type { Express } from 'express';
 import { createApp } from '../../app.js';
 import { initDb, getDb } from '../../db/index.js';
 import { up as mediaProvenanceUp, down as mediaProvenanceDown } from '../../db/migrations/20261125_000001_media_source_provenance.js';
-import { applyCatalog } from '../../services/catalog-sync.js';
+import { applyCatalog } from '../legacy-catalog.js';
 import { TRANSCRIPTION_PLATFORMS, VIDEO_PLATFORMS } from '../../services/media.js';
 import { SEARCH_ENGINE_PLATFORMS, SEARCH_MODALITY } from '../../services/search.js';
 import { CATALOG_DECISION_PLATFORMS, DECISION_MODALITY } from '../../services/decision.js';

@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { initDb, getDb } from '../../db/index.js';
 import { encrypt } from '../../lib/crypto.js';
 import { runSpeech, runTranscription, runVideoGeneration } from '../../services/media.js';
-import { applyCatalog } from '../../services/catalog-sync.js';
+import { applyCatalog } from '../legacy-catalog.js';
 import { clearAllCooldowns } from '../../services/ratelimit.js';
 import { NovaiProvider } from '../../providers/novai.js';
 import * as guard from '../../lib/url-guard.js';

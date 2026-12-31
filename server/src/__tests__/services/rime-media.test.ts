@@ -7,7 +7,7 @@ import { getProvider } from '../../providers/index.js';
 import { runSpeech, runTranscription } from '../../services/media.js';
 import { rimePcm } from '../../services/media-rime.js';
 import { inferPoolForPlatform } from '../../services/provider-quota.js';
-import { applyCatalog } from '../../services/catalog-sync.js';
+import { applyCatalog } from '../legacy-catalog.js';
 import { isBuiltinDiscoveryEligible } from '../../services/builtin-model-discovery.js';
 import { clearAllCooldowns, isOnCooldown } from '../../services/ratelimit.js';
 

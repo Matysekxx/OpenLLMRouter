@@ -1,5 +1,5 @@
 import type { Db } from '../db/types.js';
-import type { applyCatalog } from './catalog-sync.js';
+import type { CatalogModel } from './legacy-catalog-model.js';
 import { resolveCatalogCapabilities } from '../lib/model-capabilities.js';
 
 export type CatalogModelKind = 'chat' | 'media';
@@ -95,7 +95,7 @@ function cachedCatalogDefaults(db: Db, platform: string, modelId: string): Store
   const row = db.prepare("SELECT value FROM settings WHERE key = 'catalog_applied_json'").get() as { value: string } | undefined;
   if (!row) return {};
   try {
-    const catalog = JSON.parse(row.value) as { models?: Parameters<typeof applyCatalog>[1]['models'] };
+    const catalog = JSON.parse(row.value) as { models?: CatalogModel[] };
     const model = catalog.models?.find(m => m.platform === platform && m.modelId === modelId && (!m.modality || m.modality === 'text'));
     if (!model?.limits) return {};
     return {

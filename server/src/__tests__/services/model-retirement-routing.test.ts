@@ -15,7 +15,7 @@ import {
   resetModelRetirementObservations,
 } from '../../services/model-retirement.js';
 import { getCatalogModelTombstone, recordCatalogModelTombstone } from '../../services/model-state.js';
-import { applyCatalog } from '../../services/catalog-sync.js';
+import { applyCatalog } from '../legacy-catalog.js';
 import {
   routeRequest,
   resolveModelGroupCandidates,

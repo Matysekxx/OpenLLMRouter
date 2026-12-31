@@ -7,7 +7,7 @@ import {
   RETIREMENT_CONFIRMATIONS_REQUIRED,
 } from '../../services/model-retirement.js';
 import { getCatalogModelTombstone, recordCatalogModelTombstone } from '../../services/model-state.js';
-import { applyCatalog } from '../../services/catalog-sync.js';
+import { applyCatalog } from '../legacy-catalog.js';
 
 // #634: NVIDIA retires a model upstream ("has reached its end of life"), and
 // every subsequent request burns a fallback slot on the corpse because nothing

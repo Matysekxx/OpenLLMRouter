@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeAll } from 'vitest';
 import { initDb, getDb } from '../../db/index.js';
-import { applyCatalog } from '../../services/catalog-sync.js';
+import { applyCatalog } from '../legacy-catalog.js';
 import { upsertModelOverrides } from '../../services/model-state.js';
 
 // #2260: a catalog row that leaves supportsVision / supportsTools unset (absent

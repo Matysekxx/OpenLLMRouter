@@ -4,7 +4,7 @@ import { encrypt } from '../../lib/crypto.js';
 import { runImageGeneration } from '../../services/media.js';
 import { runDecision } from '../../services/decision.js';
 import { clearAllCooldowns } from '../../services/ratelimit.js';
-import { applyCatalog } from '../../services/catalog-sync.js';
+import { applyCatalog } from '../legacy-catalog.js';
 
 const json = (body: unknown, status = 200, headers = {}) => new Response(JSON.stringify(body), { status, headers });
 beforeEach(() => { process.env.ENCRYPTION_KEY = '0'.repeat(64); initDb(':memory:'); clearAllCooldowns(Number.MAX_SAFE_INTEGER); });

@@ -7,7 +7,7 @@ import { runSpeech, runTranscription, MEDIA_PLATFORMS, TRANSCRIPTION_PLATFORMS }
 import { cartesiaTranscription, voiceGatewaySpeech, CARTESIA_VERSION } from '../../services/media-voice-gateways.js';
 import { inferPoolForPlatform } from '../../services/provider-quota.js';
 import { isBuiltinDiscoveryEligible } from '../../services/builtin-model-discovery.js';
-import { applyCatalog } from '../../services/catalog-sync.js';
+import { applyCatalog } from '../legacy-catalog.js';
 import { clearAllCooldowns, isOnCooldown } from '../../services/ratelimit.js';
 
 function wav() {

@@ -26,13 +26,9 @@ npm run db:migration:fresh
 
 Never run `db:migration:fresh` in production.
 
-Built-in model data (models, limits, ranks) lives in the signed hosted catalog,
-not in migrations. The legacy baseline migration seeds the original rows
-(`source = 'catalog'`), but V25 was the last model-data migration: catalog-sync
-now owns those rows and adds, updates, or prunes them on every apply. Shipping
-model data as a migration would hand it to free users on their next binary
-update and bypass the Premium-now / Free-after-30-days gate. To add, retire, or
-correct a built-in model, change the published catalog. Use migrations only for
-schema, family rules, provider plumbing, and quirk-seed corrections.
+The legacy baseline seeds historical model rows with `source = 'catalog'`.
+Keep these migrations intact for existing databases. New models come from
+provider discovery or local configuration. Change provider discovery rules
+in the server instead of adding a migration for each model update.
 
 Use `db:migration:status` to inspect which migration files have already run.

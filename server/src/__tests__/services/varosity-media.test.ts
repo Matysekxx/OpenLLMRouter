@@ -3,7 +3,7 @@ import sharp from 'sharp';
 import { initDb, getDb } from '../../db/index.js';
 import { encrypt } from '../../lib/crypto.js';
 import { runImageGeneration, runSpeech, runVideoGeneration, listMediaModels } from '../../services/media.js';
-import { applyCatalog } from '../../services/catalog-sync.js';
+import { applyCatalog } from '../legacy-catalog.js';
 import { clearAllCooldowns } from '../../services/ratelimit.js';
 import { VarosityProvider } from '../../providers/varosity.js';
 import * as guard from '../../lib/url-guard.js';

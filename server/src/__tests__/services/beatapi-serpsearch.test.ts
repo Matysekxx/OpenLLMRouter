@@ -4,7 +4,7 @@ import { encrypt } from '../../lib/crypto.js';
 import { runDecision, DECISION_PLATFORMS } from '../../services/decision.js';
 import { runSearch, SEARCH_ENGINE_PLATFORMS } from '../../services/search.js';
 import { clearAllCooldowns } from '../../services/ratelimit.js';
-import { applyCatalog } from '../../services/catalog-sync.js';
+import { applyCatalog } from '../legacy-catalog.js';
 import { checkAllKeys, checkKeyHealth, probeKeyValidity } from '../../services/health.js';
 
 const json = (body: unknown, status = 200, headers = {}) => new Response(JSON.stringify(body), { status, headers });

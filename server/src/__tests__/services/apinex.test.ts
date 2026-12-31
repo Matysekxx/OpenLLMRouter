@@ -3,7 +3,7 @@ import { initDb, getDb } from '../../db/index.js';
 import { encrypt } from '../../lib/crypto.js';
 import { runDecision, DECISION_PLATFORMS } from '../../services/decision.js';
 import { clearAllCooldowns } from '../../services/ratelimit.js';
-import { applyCatalog, catalogShapeProblems } from '../../services/catalog-sync.js';
+import { applyCatalog, catalogShapeProblems } from '../legacy-catalog.js';
 import { ApinexProvider } from '../../providers/apinex.js';
 
 const model = 'free/jev-1.13';

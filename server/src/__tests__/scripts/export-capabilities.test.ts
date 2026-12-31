@@ -1,9 +1,8 @@
 import { afterAll, expect, it } from 'vitest';
-import { execFileSync } from 'node:child_process';
+import { capabilityExporter } from '../catalog-export-capabilities.js';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { getDb, initDb, setSetting } from '../../db/index.js';
 import { resolveCatalogCapabilities } from '../../lib/model-capabilities.js';
 
@@ -26,10 +25,12 @@ it('exports unchecked, explicitly disabled, locally overridden and uncached rout
   ] }));
   db.prepare('INSERT INTO model_overrides(platform,model_id,overrides_json) VALUES (?,?,?)')
     .run('fixture', ids[2], JSON.stringify({ supportsTools: false, catalogDefaults: {supportsTools: true} }));
-  const cli = fileURLToPath(new URL('../../scripts/export-catalog.ts', import.meta.url));
-  const output = execFileSync(process.execPath, ['--import', 'tsx', cli, '--db', dbPath, '--stdout'], { encoding: 'utf8' });
-  const doc = JSON.parse(output);
-  const rows = ids.map(id => doc.models.find((m: {modelId: string; platform: string}) => m.platform === 'fixture' && m.modelId === id));
+  const capability = capabilityExporter(db);
+  const rows = ids.map(modelId => ({
+    platform: 'fixture', modelId,
+    supportsVision: capability('fixture', modelId, 'supportsVision', 0),
+    supportsTools: capability('fixture', modelId, 'supportsTools', 0),
+  }));
   expect(rows.map(r => [r.supportsVision,r.supportsTools])).toEqual([[null,null],[false,false],[null,false],[false,false]]);
   expect(resolveCatalogCapabilities(rows[0])).toMatchObject({ supportsVision: 1, supportsTools: 1 });
   expect(resolveCatalogCapabilities(rows[1])).toMatchObject({ supportsVision: 0, supportsTools: 0 });

@@ -5,7 +5,7 @@ import { SimpleLLMProvider, SIMPLELLM_BASE_URL } from '../../providers/simplellm
 import { getProvider } from '../../providers/index.js';
 import { AUTH_JSON_PROVIDER_MAP, parseKeysFromFile } from '../../lib/key-parser.js';
 import { inferPoolForPlatform } from '../../services/provider-quota.js';
-import { applyCatalog } from '../../services/catalog-sync.js';
+import { applyCatalog } from '../legacy-catalog.js';
 import { isBuiltinDiscoveryEligible } from '../../services/builtin-model-discovery.js';
 import { getDb, initDb } from '../../db/index.js';
 
@@ -24,7 +24,7 @@ const stream = (model?: string) => new Response([
   { id: 's', object: 'chat.completion.chunk', created: 1, choices: [], usage: { prompt_tokens: 3, completion_tokens: 1, total_tokens: 4 } },
 ].map(c => `data: ${JSON.stringify(c)}\n\n`).join('') + 'data: [DONE]\n\n');
 
-describe.each(configs)('$platform catalog-only adapter', config => {
+describe.each(configs)('$platform provider adapter', config => {
   beforeEach(() => { process.env.ENCRYPTION_KEY = '0'.repeat(64); initDb(':memory:'); });
   afterEach(() => { vi.restoreAllMocks(); getDb().close(); });
 
@@ -96,10 +96,10 @@ describe.each(configs)('$platform catalog-only adapter', config => {
     expect(fetch).toHaveBeenCalledTimes(1);
   });
 
-  it('does not seed or discover models; only ingests tier-selected catalog rows', () => {
+  it('allows provider discovery without seeding models and accepts legacy rows', () => {
     const db = getDb();
     expect(db.prepare('SELECT COUNT(*) AS n FROM models WHERE platform=?').get(config.platform)).toEqual({ n: 0 });
-    expect(isBuiltinDiscoveryEligible(db, config.platform)).toBe(false);
+    expect(isBuiltinDiscoveryEligible(db, config.platform)).toBe(true);
     const result = applyCatalog(db, { version: '2099.01.01', generatedAt: new Date().toISOString(), tier: 'live', quirks: [], models: [{ platform: config.platform, modelId: config.model, displayName: 'Test model', intelligenceRank: 50, speedRank: 50, sizeLabel: '', limits: { rpm: null, rpd: null, tpm: null, tpd: null }, monthlyTokenBudget: 'Shared free allowance', contextWindow: 8192, enabled: true, supportsTools: false, supportsVision: false }] });
     expect(result.skippedUnknownPlatform).toBe(0);
     expect(db.prepare('SELECT model_id FROM models WHERE platform=?').all(config.platform)).toEqual([{ model_id: config.model }]);

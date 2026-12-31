@@ -2,7 +2,7 @@
 
 ## v0.2 – Úklid a osamostatnění
 
-- [ ] Odstranit nepoužívanou logiku původního vzdáleného katalogu.
+- [x] Odstranit nepoužívanou logiku původního vzdáleného katalogu.
 - [ ] Prověřit a odstranit zbývající prémiové funkce a paywall.
 - [ ] Zachovat autentizaci, šifrování a bezpečnostní mechanismy.
 - [ ] Odstranit neaktuální názvy, odkazy a dokumentaci upstreamu.
@@ -10,7 +10,7 @@
 - [x] Provést [audit npm závislostí](docs/npm-audit.md).
 - [ ] Vyřešit nálezy auditu v hlavním projektu i v desktopové aplikaci.
 - [ ] Rozdělit příliš rozsáhlé moduly na menší komponenty.
-- [ ] Ověřit kompatibilitu existujících databázových migrací.
+- [x] Ověřit kompatibilitu existujících databázových migrací.
 
 ## v0.3 – Dynamic Model Catalog
 

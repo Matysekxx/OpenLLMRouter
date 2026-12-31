@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import type { Express } from 'express';
 import { createApp } from '../../app.js';
 import { initDb, getDb, setSetting } from '../../db/index.js';
-import { applyCatalog, reapplyCachedCatalog } from '../../services/catalog-sync.js';
+import { applyCatalog, reapplyCachedCatalog } from '../legacy-catalog.js';
 import { mintDashboardToken } from '../helpers/auth.js';
 
 // #2518: the user's own model on/off choice must survive a catalog apply that
