@@ -18,6 +18,9 @@ import (
 )
 
 func run() error {
+	if len(os.Args) > 1 && os.Args[1] == "codex" {
+		return runCodex(os.Args[2:])
+	}
 	path := flag.String("config", "config.json", "router JSON configuration")
 	check := flag.Bool("check-config", false, "validate configuration without running server")
 	flag.Parse()

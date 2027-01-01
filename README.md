@@ -42,7 +42,31 @@ docker compose up -d --build
 
 Open `http://127.0.0.1:8080/dashboard/` and unlock with `OLR_TOKEN`.
 
-## Connect Codex CLI (`~/.codex/config.toml`)
+## Connect Codex (one-command launch or auto-setup)
+
+Launch Codex CLI directly with all live free models and Auto Modes pre-loaded (fetches `/v1/codex/models` into a temp catalog and passes `--config` overrides to `codex`):
+
+```powershell
+# Windows (PowerShell)
+$env:OLR_TOKEN = "replace-with-a-strong-random-token"
+.\dist\olr-windows-amd64.exe codex
+# Optional: pick a specific model or pass extra flags to codex after --
+.\dist\olr-windows-amd64.exe codex -model auto:coding -- --full-auto
+```
+
+```sh
+# Linux x64
+export OLR_TOKEN="replace-with-a-strong-random-token"
+./dist/olr-linux-amd64 codex
+```
+
+Or auto-configure **Codex Desktop & CLI** by writing `~/.codex/olr-models.json` and updating `~/.codex/config.toml` (backs up existing config to `config.toml.bak`):
+
+```powershell
+.\dist\olr-windows-amd64.exe codex -setup
+```
+
+Manual `~/.codex/config.toml` snippet:
 
 ```toml
 model = "auto"

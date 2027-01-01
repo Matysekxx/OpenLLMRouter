@@ -670,6 +670,9 @@
 
     if (activeClient === "codex") {
       pre.textContent = [
+        `# One-command Codex CLI launch:  olr codex`,
+        `# Auto-configure Codex Desktop:  olr codex -setup`,
+        ``,
         `model = ${JSON.stringify(model)}`,
         `model_provider = "olr"`,
         `model_catalog_url = ${JSON.stringify(base + "/codex/models")}`,
@@ -681,7 +684,7 @@
         `env_key = "OLR_TOKEN"`,
         `wire_api = "responses"`,
       ].join("\n");
-      hint.textContent = "Add this to ~/.codex/config.toml and export OLR_TOKEN in your shell.";
+      hint.textContent = "Run `olr codex` to launch Codex CLI directly, `olr codex -setup` to write ~/.codex/config.toml & olr-models.json, or paste the snippet manually.";
     } else if (activeClient === "opencode") {
       const openCodeModels = {};
       for (const m of autoModesList) openCodeModels[m.model_id] = { name: m.name };
