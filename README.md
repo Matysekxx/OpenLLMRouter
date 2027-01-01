@@ -1,22 +1,17 @@
-# Open LLM Router (Go + Alpine.js)
+# Open LLM Router
 
-A lightweight, single-binary, **strictly-free-only** LLM gateway written in pure Go with an embedded **Alpine.js CSP** dashboard.
+A lightweight, self-hosted **free-only** LLM gateway written in pure Go (zero external runtime dependencies) with an embedded **Alpine.js CSP** dashboard.
 
-No paid subscriptions, no paid-only providers, no Node.js/Python/database at runtime. Self-host it on any Linux/Windows server, add your free API keys (or enable no-key providers) right from the dashboard, and point **Codex**, **OpenCode**, or any OpenAI-compatible client at `model = "auto"`.
+Connect your free API keys once, and get a unified OpenAI-compatible endpoint (`GET /v1/models`, `POST /v1/chat/completions`, `POST /v1/responses`, `GET /v1/codex/models`) with multi-provider grouping, smart failover, and customizable Auto Modes for **Codex CLI**, **OpenCode**, and any OpenAI-compatible tool.
 
-## What's included
+## Highlights
 
-- **Strictly-free providers only** (~78 curated free / no-card / free-alias / keyless providers from FreeLLMAPI — zero paid-only, card-required, or retired APIs).
-- **Self-updating local catalog**: Queries each enabled provider's `/models` endpoint directly and admits only free chat models.
-- **Smart auto-routing (`auto`, `auto:best`, `auto:fast`)**:
-  - `auto`: Follows your dashboard strategy (**Best & Newest**, **Fast & Light**, or **Pinned Only**), tries your pinned models first, and seamlessly fails over across providers when one hits a 429 or goes down.
-  - `auto:best`: Picks the strongest/newest free model available (DeepSeek V4/R1, Qwen 3/4 large, Mistral Large/Devstral, Llama 4/3.3 70B, Gemini Flash, GLM 5, Kimi K2, etc.).
-  - `auto:fast`: Picks the lowest-latency lightweight free model available.
-- **Clean Alpine.js dashboard** (`http://127.0.0.1:8080/dashboard/`):
-  - **Providers**: Search/filter by category, click **Get free key ↗**, paste keys directly in the UI (saved locally in private `data/runtime.json` with mode `0600`) or load from `.env`, toggle providers ON/OFF live without restarting.
-  - **Models & Routing**: Choose auto-router mode, pin your favorite free models to the top, or exclude models from `auto`.
-  - **Connect & Test**: One-click copy snippets for Codex, OpenCode, and `curl` + built-in live chat test.
-  - **Activity**: KPI cards, active provider status, recent routed requests, and JSON export.
+- **Single static binary (~10 MB)** for Linux `amd64` and Windows `amd64` — no Node.js, Python, or external database required.
+- **Strictly-free providers only**: ~78 built-in free-tier, free-alias, and keyless chat LLM providers. Add keys in the dashboard (`data/runtime.json`, mode `0600`) or via environment variables.
+- **Multi-provider model grouping**: Equivalent models across providers are grouped under one canonical ID with automatic failover and per-model provider preference.
+- **Built-in & custom Auto Modes**: Route with `auto`, `auto:best`, `auto:coding`, `auto:reasoning`, `auto:fast`, `auto:vision`, or create your own `auto:<slug>` with custom filters, providers, keywords, and pinned models.
+- **Native Codex & OpenCode catalogs**: Serves `GET /v1/codex/models` (or downloadable `olr-models.json`) and generates full `opencode.json` configurations.
+- **Strict security defaults**: Loopback binding by default, bearer token auth, CSP-hardened dashboard, and no prompt/response persistence.
 
 ## Quick start
 
@@ -24,7 +19,7 @@ No paid subscriptions, no paid-only providers, no Node.js/Python/database at run
 
 ```powershell
 Copy-Item config.example.json config.json
-$env:OLR_TOKEN = "your-random-secret-token-min-16-chars"
+$env:OLR_TOKEN = "replace-with-a-strong-random-token"
 .\dist\olr-windows-amd64.exe -config config.json
 ```
 
@@ -36,13 +31,23 @@ export OLR_TOKEN="$(openssl rand -hex 32)"
 ./dist/olr-linux-amd64 -config config.json
 ```
 
-Open `http://127.0.0.1:8080/dashboard/`, unlock with `OLR_TOKEN`, and enable any free provider you like.
+### Docker
 
-### Connect Codex (`~/.codex/config.toml`)
+```sh
+cp config.docker.example.json config.json
+cp .env.example .env
+# Set OLR_TOKEN in .env
+docker compose up -d --build
+```
+
+Open `http://127.0.0.1:8080/dashboard/` and unlock with `OLR_TOKEN`.
+
+## Connect Codex CLI (`~/.codex/config.toml`)
 
 ```toml
 model = "auto"
 model_provider = "olr"
+model_catalog_url = "http://127.0.0.1:8080/v1/codex/models"
 
 [model_providers.olr]
 name = "Open LLM Router"
@@ -63,6 +68,13 @@ go test ./...
 CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o dist/olr-windows-amd64.exe ./cmd/olr
 CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o dist/olr-linux-amd64 ./cmd/olr
 ```
+
+## Documentation
+
+- [Routing](docs/routing.md)
+- [Deployment](docs/deployment.md)
+- [Tools (benchmark & backup)](docs/tools.md)
+- [Provider audit](docs/provider-audit.md)
 
 ## License
 

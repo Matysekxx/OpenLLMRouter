@@ -42,27 +42,12 @@ func TestNormalizeCanonicalID(t *testing.T) {
 }
 
 func TestModelTags(t *testing.T) {
-	tags := ModelTags("cognitivecomputations/dolphin-mistral-24b-venice-edition:free", core.Capabilities{Tools: true})
-	if !slices.Contains(tags, "uncensored") || !slices.Contains(tags, "tools") {
-		t.Fatalf("unexpected tags for dolphin venice: %v", tags)
-	}
-	codeTags := ModelTags("qwen/qwen3-coder-480b-a35b-instruct:free", core.Capabilities{Reasoning: true})
-	if !slices.Contains(codeTags, "coding") || !slices.Contains(codeTags, "reasoning") {
+	codeTags := ModelTags("qwen/qwen3-coder-480b-a35b-instruct:free", core.Capabilities{Reasoning: true, Tools: true})
+	if !slices.Contains(codeTags, "coding") || !slices.Contains(codeTags, "reasoning") || !slices.Contains(codeTags, "tools") {
 		t.Fatalf("unexpected tags for qwen3-coder: %v", codeTags)
 	}
 	visTags := ModelTags("google/gemma-4-31b-it", core.Capabilities{})
 	if !slices.Contains(visTags, "vision") {
 		t.Fatalf("unexpected tags for gemma-4: %v", visTags)
-	}
-	for _, id := range []string{
-		"foo/bar-obliterated",
-		"foo/bar-abliterated",
-		"qwen3.5-35b-heretic-v2",
-		"gemma-4-26b-a4b-it-darksoul:free",
-		"gemma-4-26b-a4b-it-chimerax:free",
-	} {
-		if !slices.Contains(ModelTags(id, core.Capabilities{}), "uncensored") {
-			t.Fatalf("expected uncensored tag for %q", id)
-		}
 	}
 }

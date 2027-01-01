@@ -6,7 +6,6 @@ import (
 	"io"
 	"net/http"
 	"os"
-	"sort"
 	"strings"
 	"time"
 
@@ -55,7 +54,6 @@ func (g *Gateway) listProviders(w http.ResponseWriter, r *http.Request) {
 			"requires_base_url": b.BaseURL == "",
 			"api_key_env":       b.APIKeyEnv,
 			"keyless":           b.Keyless,
-			"has_uncensored":    b.HasUncensored,
 			"discovery":         b.Discovery,
 			"enabled":           cfg.EffectiveEnabled(),
 			"authorized":        cfg.Authorized(),
@@ -203,76 +201,4 @@ func (g *Gateway) setRoutingPolicy(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	jsonWrite(w, 200, g.runtime.routing())
-}
-
-// orderAutoCandidates filters and ranks verified-free offerings for virtual
-// models ("auto", "auto:best", "auto:fast") according to the user's policy.
-func (g *Gateway) orderAutoCandidates(eligible []core.Offering, virtualModel string, policy RoutingPolicy, req core.Requirements, now time.Time) []core.Offering {
-	pinIdx := map[string]int{}
-	for i, id := range policy.PinnedModels {
-		pinIdx[id] = i
-	}
-	mode := policy.Mode
-	if virtualModel == "auto:best" {
-		mode = "best"
-	} else if virtualModel == "auto:fast" {
-		mode = "fast"
-	}
-
-	type scored struct {
-		o     core.Offering
-		pin   int
-		tier  string
-		qRank int
-		score float64
-	}
-	var list []scored
-	for _, o := range eligible {
-		if len(g.routing.Candidates([]core.Offering{o}, o.CanonicalID, req, now)) == 0 {
-			continue
-		}
-		pin := 1_000_000
-		if idx, ok := pinIdx[o.CanonicalID]; ok {
-			pin = idx
-		}
-		if mode == "custom" && pin == 1_000_000 {
-			continue
-		}
-		tier, qRank := catalog.ModelQualityRank(o.ModelID)
-		sb := g.routing.Explain(o, now)
-		list = append(list, scored{o: o, pin: pin, tier: tier, qRank: qRank, score: sb.Score})
-	}
-	sort.SliceStable(list, func(i, j int) bool {
-		a, b := list[i], list[j]
-		if virtualModel == "auto" && a.pin != b.pin {
-			return a.pin < b.pin
-		}
-		if mode == "fast" {
-			aFast := 0
-			if a.tier != "fast" {
-				aFast = 1
-			}
-			bFast := 0
-			if b.tier != "fast" {
-				bFast = 1
-			}
-			if aFast != bFast {
-				return aFast < bFast
-			}
-			if a.score != b.score {
-				return a.score < b.score
-			}
-			return a.qRank > b.qRank
-		}
-		// Default "best": highest model quality rank first, then best routing score.
-		if a.qRank != b.qRank {
-			return a.qRank > b.qRank
-		}
-		return a.score < b.score
-	})
-	out := make([]core.Offering, len(list))
-	for i, s := range list {
-		out[i] = s.o
-	}
-	return out
 }

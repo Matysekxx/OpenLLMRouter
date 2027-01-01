@@ -104,16 +104,6 @@ func NormalizeCanonicalID(modelID string) string {
 	return s
 }
 
-// UncensoredKeywords is the shared list used by both model tagging and the
-// built-in auto:uncensored router mode.
-var UncensoredKeywords = []string{
-	"uncensored", "abliterated", "obliterated", "lorablated", "heretic",
-	"unfiltered", "dolphin", "venice", "hermes", "stheno", "euryale",
-	"nevoria", "sapphira", "magnum", "mythomax", "midnight", "rocinante",
-	"violet-lotus", "lumimaid", "noromaid", "darksoul", "chimerax",
-	"lexi", "nsfw", "roleplay", "erotica",
-}
-
 // ModelTags returns specialty capability tags for a model (used in UI filters
 // and built-in auto modes).
 func ModelTags(modelID string, caps core.Capabilities) []string {
@@ -152,12 +142,6 @@ func ModelTags(modelID string, caps core.Capabilities) []string {
 				add("vision")
 				break
 			}
-		}
-	}
-	for _, kw := range UncensoredKeywords {
-		if strings.Contains(id, kw) {
-			add("uncensored")
-			break
 		}
 	}
 	if caps.Tools {

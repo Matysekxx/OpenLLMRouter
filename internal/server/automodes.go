@@ -50,7 +50,7 @@ func (m AutoMode) ModelID() string {
 var modeSlugRe = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,31}$`)
 var reservedModeIDs = map[string]bool{
 	"best": true, "coding": true, "reasoning": true,
-	"fast": true, "vision": true, "uncensored": true,
+	"fast": true, "vision": true,
 }
 
 func builtinAutoModes(policy RoutingPolicy) []AutoMode {
@@ -107,14 +107,6 @@ func builtinAutoModes(policy RoutingPolicy) []AutoMode {
 			Builtin:      true,
 			Strategy:     "quality",
 			IncludeTerms: []string{"-vl", "vl-", "vision", "pixtral", "gemma-4", "gemma4", "gemini", "llama-4"},
-		},
-		{
-			ID:           "uncensored",
-			Name:         "Uncensored & Unrestricted",
-			Description:  "Routes to uncensored, abliterated, obliterated, heretic, Venice, Dolphin, Hermes & roleplay free models.",
-			Builtin:      true,
-			Strategy:     "quality",
-			IncludeTerms: slices.Clone(catalog.UncensoredKeywords),
 		},
 	}
 }

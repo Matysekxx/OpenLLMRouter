@@ -11,160 +11,182 @@
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
-  <header class="topbar">
-    <div class="brand">
-      <div class="logo" aria-hidden="true">OLR</div>
-      <div>
-        <h1>{{.Title}}</h1>
-        <p>Free-only multi-provider LLM router</p>
+
+  <section id="auth" class="auth-shell" aria-labelledby="auth-title">
+    <div class="auth-card">
+      <div class="auth-brand">
+        <div class="brand-mark" aria-hidden="true">OLR</div>
+        <div>
+          <h1 id="auth-title">{{.Title}}</h1>
+          <p>Self-hosted free-model gateway</p>
+        </div>
       </div>
-    </div>
-    <div class="top-actions">
-      <span id="summary-pill" class="pill muted" hidden>0 models · 0 providers</span>
-      <span class="status-chip" id="connection"><i aria-hidden="true"></i> Locked</span>
-      <button id="disconnect" class="button subtle small-btn" type="button" hidden>Lock</button>
-    </div>
-  </header>
-
-  <main id="main">
-    <noscript><div class="notice">JavaScript is required for the dashboard. The OpenAI-compatible API remains available.</div></noscript>
-
-    <section id="auth" class="auth-panel panel" aria-labelledby="auth-title">
-      <div class="auth-mark" aria-hidden="true">OLR</div>
-      <h2 id="auth-title">Connect to your router</h2>
-      <p>Enter your server's <code>OLR_TOKEN</code>. It stays in memory for this tab only.</p>
       <form id="auth-form" autocomplete="off">
         <label for="token">Access token</label>
-        <input id="token" type="password" placeholder="Paste OLR_TOKEN" autocomplete="off" spellcheck="false" required>
-        <label class="check-field auth-remember"><input id="remember-tab" type="checkbox" checked> Keep unlocked until this tab closes</label>
-        <span id="auth-error" class="error" role="alert"></span>
-        <button id="connect" class="button primary wide" type="submit">Unlock dashboard</button>
+        <input id="token" type="password" placeholder="Enter OLR_TOKEN" autocomplete="off" spellcheck="false" required>
+        <label class="check-label auth-remember"><input id="remember-tab" type="checkbox" checked> Stay unlocked in this tab</label>
+        <span id="auth-error" class="form-error" role="alert"></span>
+        <button id="connect" class="btn btn-primary btn-block" type="submit">Sign in</button>
       </form>
-      <small>Use localhost, SSH tunnel, or HTTPS when accessing remotely.</small>
-    </section>
+      <p class="auth-foot">Use localhost, an SSH tunnel, or HTTPS for remote access.</p>
+    </div>
+  </section>
 
-    <div id="workspace" hidden x-data="navigation">
-      <div class="workspace-header">
-        <nav class="tabs" aria-label="Dashboard sections">
-          <button type="button" class="tab" x-bind:class="modelsClass" x-bind:aria-current="modelsCurrent" x-on:click="goModels">Models</button>
-          <button type="button" class="tab" x-bind:class="modesClass" x-bind:aria-current="modesCurrent" x-on:click="goModes">Auto Modes</button>
-          <button type="button" class="tab" x-bind:class="providersClass" x-bind:aria-current="providersCurrent" x-on:click="goProviders">Providers</button>
-          <button type="button" class="tab" x-bind:class="connectClass" x-bind:aria-current="connectCurrent" x-on:click="goConnect">Connect &amp; Codex</button>
-          <button type="button" class="tab" x-bind:class="activityClass" x-bind:aria-current="activityCurrent" x-on:click="goActivity">Activity</button>
-        </nav>
-        <div class="toolbar">
-          <button id="refresh" type="button" class="button subtle small-btn">Refresh</button>
-          <button id="sync" type="button" class="button primary small-btn">Sync active</button>
+  <div id="workspace" class="app-shell" hidden x-data="navigation">
+    <aside class="sidebar" aria-label="Main navigation">
+      <div class="sidebar-brand">
+        <div class="brand-mark" aria-hidden="true">OLR</div>
+        <div class="brand-text">
+          <strong>{{.Title}}</strong>
+          <span class="conn-indicator" id="connection"><i aria-hidden="true"></i> Connected</span>
         </div>
       </div>
 
-      <div id="notice" class="notice" role="status" hidden></div>
-      <div id="persistence-warning" class="notice bad" role="alert" hidden></div>
+      <nav class="nav-list">
+        <button type="button" class="nav-item" x-bind:class="modelsClass" x-bind:aria-current="modelsCurrent" x-on:click="goModels">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+          <span>Models</span>
+          <span id="nav-models-count" class="nav-badge">0</span>
+        </button>
+        <button type="button" class="nav-item" x-bind:class="modesClass" x-bind:aria-current="modesCurrent" x-on:click="goModes">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v4"/><path d="M12 17v4"/><path d="m4.93 4.93 2.83 2.83"/><path d="m16.24 16.24 2.83 2.83"/><path d="M3 12h4"/><path d="M17 12h4"/><circle cx="12" cy="12" r="3"/></svg>
+          <span>Auto Modes</span>
+          <span id="nav-modes-count" class="nav-badge">6</span>
+        </button>
+        <button type="button" class="nav-item" x-bind:class="providersClass" x-bind:aria-current="providersCurrent" x-on:click="goProviders">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
+          <span>Providers</span>
+          <span id="nav-providers-count" class="nav-badge">0</span>
+        </button>
+        <button type="button" class="nav-item" x-bind:class="connectClass" x-bind:aria-current="connectCurrent" x-on:click="goConnect">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+          <span>Connect &amp; Test</span>
+        </button>
+        <button type="button" class="nav-item" x-bind:class="activityClass" x-bind:aria-current="activityCurrent" x-on:click="goActivity">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+          <span>Activity</span>
+        </button>
+      </nav>
 
-      <!-- TAB 1: GROUPED MULTI-PROVIDER MODELS -->
-      <section x-show="models" class="section" aria-label="Grouped free models">
-        <div class="cards">
-          <article class="metric panel"><span class="eyebrow">Unique free models</span><strong id="m-unique">0</strong><small>Grouped across providers</small></article>
-          <article class="metric panel"><span class="eyebrow">Multi-provider (2+)</span><strong id="m-multi">0</strong><small>Automatic failover ready</small></article>
-          <article class="metric panel"><span class="eyebrow">Total free offerings</span><strong id="m-offers">0</strong><small>Live verified zero-cost routes</small></article>
-          <article class="metric panel"><span class="eyebrow">Auto modes</span><strong id="m-modes">7</strong><small>Built-in &amp; custom routers</small></article>
+      <div class="sidebar-footer">
+        <button id="sync" type="button" class="btn btn-primary btn-block btn-sm">Sync catalog</button>
+        <div class="sidebar-footer-row">
+          <button id="refresh" type="button" class="btn btn-ghost btn-sm">Refresh</button>
+          <button id="disconnect" type="button" class="btn btn-ghost btn-sm">Sign out</button>
         </div>
+      </div>
+    </aside>
 
-        <div class="panel">
-          <div class="filters">
-            <div class="field grow">
-              <label for="model-search">Search models</label>
-              <input id="model-search" type="search" placeholder="llama, deepseek, qwen, mistral, dolphin, gemma…">
+    <main id="main" class="main-content">
+      <div id="persistence-warning" class="alert alert-danger" role="alert" hidden></div>
+
+      <!-- MODELS VIEW -->
+      <section x-show="models" class="view" aria-label="Models">
+        <header class="view-header">
+          <div>
+            <h2>Models</h2>
+            <p>Unified catalog of free chat models grouped across active providers.</p>
+          </div>
+          <div class="stat-strip">
+            <span class="stat-item"><strong id="m-unique">0</strong> models</span>
+            <span class="stat-sep" aria-hidden="true">·</span>
+            <span class="stat-item"><strong id="m-multi">0</strong> multi-provider</span>
+            <span class="stat-sep" aria-hidden="true">·</span>
+            <span class="stat-item"><strong id="m-offers">0</strong> routes</span>
+          </div>
+        </header>
+
+        <div class="surface">
+          <div class="toolbar">
+            <div class="toolbar-search">
+              <input id="model-search" type="search" placeholder="Search model or provider…">
             </div>
-            <div class="field">
-              <label for="model-tier">Quality</label>
-              <select id="model-tier">
-                <option value="">All tiers</option>
-                <option value="flagship">Flagship</option>
-                <option value="strong">Strong</option>
-                <option value="fast">Fast / Light</option>
-              </select>
+            <select id="model-tier" aria-label="Quality tier">
+              <option value="">All tiers</option>
+              <option value="flagship">Flagship</option>
+              <option value="strong">Strong</option>
+              <option value="fast">Fast</option>
+            </select>
+            <select id="model-tag" aria-label="Capability">
+              <option value="">All capabilities</option>
+              <option value="coding">Coding</option>
+              <option value="reasoning">Reasoning</option>
+              <option value="vision">Vision</option>
+              <option value="tools">Tools</option>
+            </select>
+            <select id="model-provider" aria-label="Provider">
+              <option value="">All providers</option>
+            </select>
+            <select id="page-size" aria-label="Rows per page" class="select-compact">
+              <option value="50">50</option>
+              <option value="100" selected>100</option>
+              <option value="9999">All</option>
+            </select>
+          </div>
+          <div class="toolbar-sub">
+            <span id="model-count" class="muted" aria-live="polite">0 models</span>
+            <div class="toolbar-toggles">
+              <label class="check-label"><input id="multi-only" type="checkbox"> Multi-provider only</label>
+              <label class="check-label"><input id="show-excluded" type="checkbox"> Show excluded</label>
             </div>
-            <div class="field">
-              <label for="model-tag">Specialty</label>
-              <select id="model-tag">
-                <option value="">All specialties</option>
-                <option value="coding">Coding</option>
-                <option value="reasoning">Reasoning</option>
-                <option value="vision">Vision</option>
-                <option value="uncensored">Uncensored</option>
-                <option value="tools">Tools</option>
-              </select>
-            </div>
-            <div class="field">
-              <label for="model-provider">Provider</label>
-              <select id="model-provider"><option value="">All providers</option></select>
-            </div>
-            <div class="field page-size-field">
-              <label for="page-size">Show</label>
-              <select id="page-size">
-                <option value="50">50</option>
-                <option value="100" selected>100</option>
-                <option value="9999">All</option>
-              </select>
-            </div>
-            <label class="check-field"><input id="multi-only" type="checkbox"> Multi-provider (2+)</label>
-            <label class="check-field"><input id="show-excluded" type="checkbox"> Show excluded</label>
           </div>
 
-          <div id="model-count" class="count muted" aria-live="polite"></div>
-
-          <div class="table-wrap">
-            <table class="models-table">
+          <div class="table-scroll">
+            <table class="data-table">
               <thead>
                 <tr>
-                  <th>Model &amp; Capabilities</th>
+                  <th>Model</th>
                   <th>Tier</th>
-                  <th>Providers (click to expand)</th>
-                  <th>Routing</th>
+                  <th>Providers</th>
+                  <th class="col-actions">Actions</th>
                 </tr>
               </thead>
               <tbody id="models-body"></tbody>
             </table>
           </div>
-          <div class="pagination">
-            <button id="prev" class="button subtle small-btn" type="button">Previous</button>
-            <span id="page-label" aria-live="polite"></span>
-            <button id="next" class="button subtle small-btn" type="button">Next</button>
+
+          <div class="pager">
+            <button id="prev" class="btn btn-secondary btn-sm" type="button">Previous</button>
+            <span id="page-label" class="muted" aria-live="polite">Page 1 / 1</span>
+            <button id="next" class="btn btn-secondary btn-sm" type="button">Next</button>
           </div>
         </div>
       </section>
 
-      <!-- TAB 2: AUTO MODES (BUILT-IN + CUSTOM) -->
-      <section x-show="modes" x-cloak class="section" aria-label="Auto modes">
-        <div class="panel hero-bar">
+      <!-- AUTO MODES VIEW -->
+      <section x-show="modes" x-cloak class="view" aria-label="Auto Modes">
+        <header class="view-header">
           <div>
             <h2>Auto Modes</h2>
-            <p>Use smart virtual models like <code>auto:coding</code>, <code>auto:uncensored</code>, or <code>auto:fast</code> — or build your own custom mode combining any providers, filters, keywords, and pinned models.</p>
+            <p>Virtual routing endpoints that automatically pick and fail over across matching free models.</p>
           </div>
-          <button id="new-mode-btn" type="button" class="button primary">+ New Auto Mode</button>
-        </div>
+          <button id="new-mode-btn" type="button" class="btn btn-primary btn-sm">New Auto Mode</button>
+        </header>
 
-        <form id="mode-editor" class="panel mode-editor" hidden autocomplete="off">
-          <div class="panel-heading">
-            <div><h3 id="mode-editor-title">Create custom Auto Mode</h3><p>Expose a new virtual model <code>auto:&lt;slug&gt;</code> in <code>/v1/models</code> and Codex catalog.</p></div>
-            <button id="mode-cancel-btn" type="button" class="button subtle small-btn">Cancel</button>
+        <form id="mode-editor" class="surface editor-panel" hidden autocomplete="off">
+          <div class="editor-head">
+            <div>
+              <h3 id="mode-editor-title">Create Auto Mode</h3>
+              <p class="muted">Exposed as <code>auto:&lt;slug&gt;</code> in <code>/v1/models</code> and Codex catalog.</p>
+            </div>
+            <button id="mode-cancel-btn" type="button" class="btn btn-ghost btn-sm">Cancel</button>
           </div>
+
           <div class="form-grid">
             <div>
-              <label for="me-id">Mode slug (after <code>auto:</code>)</label>
-              <input id="me-id" type="text" placeholder="my-rp" pattern="[a-z0-9][a-z0-9_-]{0,31}" required>
+              <label for="me-id">Slug (after <code>auto:</code>)</label>
+              <input id="me-id" type="text" placeholder="my-mode" pattern="[a-z0-9][a-z0-9_-]{0,31}" required>
             </div>
             <div>
               <label for="me-name">Display name</label>
-              <input id="me-name" type="text" placeholder="My Roleplay Stack" required>
+              <input id="me-name" type="text" placeholder="My Custom Mode" required>
             </div>
             <div>
-              <label for="me-strategy">Selection strategy</label>
+              <label for="me-strategy">Strategy</label>
               <select id="me-strategy">
                 <option value="quality">Best quality first</option>
-                <option value="speed">Fastest / low latency</option>
-                <option value="manual">Exact manual model list</option>
+                <option value="speed">Lowest latency first</option>
+                <option value="manual">Manual model order</option>
               </select>
             </div>
             <div>
@@ -178,148 +200,143 @@
               </select>
             </div>
           </div>
-          <label for="me-desc">Description</label>
-          <input id="me-desc" type="text" placeholder="Routes to uncensored free models with fast failover">
 
-          <div class="form-grid">
+          <div class="form-row">
+            <label for="me-desc">Description</label>
+            <input id="me-desc" type="text" placeholder="Optional description shown in the dashboard and client catalogs">
+          </div>
+
+          <div class="form-grid-2">
             <div>
               <label for="me-include">Include keywords (comma-separated, OR)</label>
-              <input id="me-include" type="text" placeholder="dolphin, venice, hermes, uncensored">
+              <input id="me-include" type="text" placeholder="qwen, coder, deepseek">
             </div>
             <div>
               <label for="me-exclude">Exclude keywords (comma-separated)</label>
-              <input id="me-exclude" type="text" placeholder="mini, nano, 3b">
+              <input id="me-exclude" type="text" placeholder="mini, nano">
             </div>
           </div>
 
-          <div class="check-row">
-            <label class="check-field"><input id="me-tools" type="checkbox"> Require Tools</label>
-            <label class="check-field"><input id="me-vision" type="checkbox"> Require Vision</label>
-            <label class="check-field"><input id="me-reason" type="checkbox"> Require Reasoning</label>
+          <div class="check-group">
+            <label class="check-label"><input id="me-tools" type="checkbox"> Require Tools</label>
+            <label class="check-label"><input id="me-vision" type="checkbox"> Require Vision</label>
+            <label class="check-label"><input id="me-reason" type="checkbox"> Require Reasoning</label>
           </div>
 
-          <div class="picker-block">
-            <label>Allowed providers (leave all unchecked for any active provider)</label>
+          <div class="form-row">
+            <label>Allowed providers (leave empty to allow all active)</label>
             <div id="me-providers" class="pill-picker"></div>
           </div>
 
-          <div class="picker-block">
-            <label for="me-model-pick">Preferred / pinned models (tried in order)</label>
-            <div class="prov-actions">
-              <select id="me-model-pick"><option value="">Select model to add…</option></select>
-              <button id="me-model-add" type="button" class="button subtle small-btn">Add model</button>
+          <div class="form-row">
+            <label for="me-model-pick">Pinned model order</label>
+            <div class="inline-group">
+              <select id="me-model-pick"><option value="">Select model…</option></select>
+              <button id="me-model-add" type="button" class="btn btn-secondary btn-sm">Add</button>
             </div>
-            <div id="me-models-list" class="chip-bar spaced-sm"></div>
+            <div id="me-models-list" class="chip-row"></div>
           </div>
 
-          <div class="play-actions">
-            <button type="submit" class="button primary">Save Auto Mode</button>
+          <div class="form-actions">
+            <button type="submit" class="btn btn-primary btn-sm">Save mode</button>
           </div>
         </form>
 
         <div>
-          <h3 class="section-label">Built-in Auto Modes</h3>
+          <h3 class="group-label">Built-in modes</h3>
           <div id="builtin-modes-grid" class="modes-grid"></div>
         </div>
 
         <div>
-          <h3 class="section-label">Custom Auto Modes</h3>
+          <h3 class="group-label">Custom modes</h3>
           <div id="custom-modes-grid" class="modes-grid"></div>
         </div>
       </section>
 
-      <!-- TAB 3: PROVIDERS -->
-      <section x-show="providers" x-cloak class="section" aria-label="Strictly-free providers">
-        <div class="panel hero-bar">
+      <!-- PROVIDERS VIEW -->
+      <section x-show="providers" x-cloak class="view" aria-label="Providers">
+        <header class="view-header">
           <div>
-            <h2>Strictly-free providers</h2>
-            <p>Add a free API key (no credit card) or toggle a no-key provider ON. Your router discovers all free chat models and groups matching models across providers automatically.</p>
+            <h2>Providers</h2>
+            <p>Add a free API key or enable a keyless provider. All models sync directly from each provider.</p>
           </div>
-          <div class="hero-search">
-            <input id="prov-search" type="search" placeholder="Search provider…">
+          <div class="header-search">
+            <input id="prov-search" type="search" placeholder="Search providers…">
           </div>
-        </div>
+        </header>
 
-        <div class="chip-bar" id="prov-chips" role="tablist" aria-label="Provider categories">
-          <button type="button" class="chip active" data-cat="all">All free</button>
-          <button type="button" class="chip" data-cat="active">Active</button>
-          <button type="button" class="chip" data-cat="uncensored">Uncensored Free</button>
-          <button type="button" class="chip" data-cat="major">Top Free APIs</button>
-          <button type="button" class="chip" data-cat="aggregator">Free-Alias Aggregators</button>
-          <button type="button" class="chip" data-cat="keyless">No-Key (Anon)</button>
-          <button type="button" class="chip" data-cat="community">More Free Gateways</button>
+        <div class="seg-tabs" id="prov-chips" role="tablist" aria-label="Provider categories">
+          <button type="button" class="seg-tab active" data-cat="all">All</button>
+          <button type="button" class="seg-tab" data-cat="active">Active</button>
+          <button type="button" class="seg-tab" data-cat="major">Major APIs</button>
+          <button type="button" class="seg-tab" data-cat="aggregator">Aggregators</button>
+          <button type="button" class="seg-tab" data-cat="keyless">No-Key</button>
+          <button type="button" class="seg-tab" data-cat="community">More Gateways</button>
         </div>
 
         <div id="provider-grid" class="provider-grid"></div>
       </section>
 
-      <!-- TAB 4: CONNECT & CODEX CATALOG -->
-      <section x-show="connect" x-cloak class="section" aria-label="Connect and Codex catalog">
-        <div class="two-col">
-          <div class="panel">
-            <div class="panel-heading">
-              <div>
-                <h2>Codex &amp; OpenCode catalog</h2>
-                <p>Full model catalog including every Auto Mode and every grouped free model.</p>
+      <!-- CONNECT & TEST VIEW -->
+      <section x-show="connect" x-cloak class="view" aria-label="Connect and Test">
+        <header class="view-header">
+          <div>
+            <h2>Connect &amp; Test</h2>
+            <p>Ready-to-use client configurations and a quick prompt tester.</p>
+          </div>
+          <span id="catalog-badge" class="badge badge-accent">0 models</span>
+        </header>
+
+        <div class="split-grid">
+          <div class="surface">
+            <div class="panel-top">
+              <div class="seg-tabs" id="client-tabs" role="tablist" aria-label="Client type">
+                <button type="button" class="seg-tab active" data-client="codex">Codex CLI</button>
+                <button type="button" class="seg-tab" data-client="opencode">OpenCode</button>
+                <button type="button" class="seg-tab" data-client="curl">cURL</button>
               </div>
-              <span id="catalog-badge" class="tag good">0 entries</span>
+              <div class="inline-group">
+                <button type="button" class="btn btn-secondary btn-sm" id="download-codex">Download JSON</button>
+                <button type="button" class="btn btn-primary btn-sm" id="copy-snippet">Copy</button>
+              </div>
             </div>
 
-            <label for="client-model">Default model</label>
-            <select id="client-model"></select>
-
-            <div class="snippet-block">
-              <div class="snippet-head">
-                <h4>Codex — <code>~/.codex/config.toml</code></h4>
-                <div class="row-actions">
-                  <button type="button" class="button primary small-btn" id="download-codex">Download olr-models.json</button>
-                  <button type="button" class="button subtle small-btn" id="copy-codex">Copy</button>
-                </div>
-              </div>
-              <pre id="codex-config"></pre>
-              <small>Place downloaded <code>olr-models.json</code> at <code>~/.codex/olr-models.json</code>, or point Codex at <code>model_catalog_url</code>.</small>
+            <div class="form-row">
+              <label for="client-model">Default model</label>
+              <select id="client-model"></select>
             </div>
 
-            <div class="snippet-block">
-              <div class="snippet-head">
-                <h4>OpenCode — <code>opencode.json</code> (all models &amp; auto modes)</h4>
-                <button type="button" class="button subtle small-btn" id="copy-opencode">Copy</button>
-              </div>
-              <pre id="opencode-config"></pre>
-            </div>
-
-            <div class="snippet-block">
-              <div class="snippet-head">
-                <h4>cURL quick test</h4>
-                <button type="button" class="button subtle small-btn" id="copy-curl">Copy</button>
-              </div>
-              <pre id="curl-config"></pre>
+            <div class="snippet-wrap">
+              <pre id="snippet-output"></pre>
+              <p id="snippet-hint" class="muted snippet-hint"></p>
             </div>
           </div>
 
-          <div class="panel playground">
-            <div class="panel-heading">
-              <div>
-                <h2>Live playground</h2>
-                <p>Test any Auto Mode or grouped model and see which provider answers.</p>
-              </div>
-              <span class="tag good">POST /v1/chat/completions</span>
+          <div class="surface">
+            <div class="panel-top">
+              <h3>Playground</h3>
+              <span class="badge">POST /v1/chat/completions</span>
             </div>
             <form id="play-form">
-              <label for="play-model">Model / Auto Mode</label>
-              <select id="play-model" required></select>
-              <label for="play-prompt">Prompt</label>
-              <textarea id="play-prompt" rows="4" maxlength="16000" required>Reply with OK and briefly introduce which model you are.</textarea>
-              <label for="play-limit">Max output tokens</label>
-              <input type="number" id="play-limit" min="1" max="2048" value="128" required>
-              <div class="play-actions">
-                <button id="send" class="button primary" type="submit">Send test</button>
-                <button id="abort" class="button subtle" type="button" hidden>Cancel</button>
+              <div class="form-row">
+                <label for="play-model">Model / Auto Mode</label>
+                <select id="play-model" required></select>
+              </div>
+              <div class="form-row">
+                <label for="play-prompt">Prompt</label>
+                <textarea id="play-prompt" rows="4" maxlength="16000" required>Reply with OK and briefly tell me which model you are.</textarea>
+              </div>
+              <div class="play-bar">
+                <label class="inline-label" for="play-limit">Max tokens <input type="number" id="play-limit" min="1" max="2048" value="128" required></label>
+                <div class="inline-group">
+                  <button id="abort" class="btn btn-secondary btn-sm" type="button" hidden>Cancel</button>
+                  <button id="send" class="btn btn-primary btn-sm" type="submit">Send</button>
+                </div>
               </div>
             </form>
-            <div class="response">
-              <div class="snippet-head">
-                <h3>Response</h3>
+            <div class="response-box">
+              <div class="response-head">
+                <span class="muted">Response</span>
                 <span id="play-meta" class="muted"></span>
               </div>
               <pre id="play-output" aria-live="polite">No request sent yet.</pre>
@@ -328,55 +345,59 @@
         </div>
       </section>
 
-      <!-- TAB 5: ACTIVITY -->
-      <section x-show="activity" x-cloak class="section" aria-label="Activity and health">
-        <div class="cards">
-          <article class="metric panel"><span class="eyebrow">Active providers</span><strong id="metric-providers">0</strong><small id="metric-providers-sub">Enabled</small></article>
-          <article class="metric panel"><span class="eyebrow">Free models ready</span><strong id="metric-offers">0</strong><small>Verified zero-cost offerings</small></article>
-          <article class="metric panel"><span class="eyebrow">Unique model IDs</span><strong id="metric-models">0</strong><small>Grouped canonical models</small></article>
-          <article class="metric panel"><span class="eyebrow">Success rate</span><strong id="metric-success">—</strong><small>Recent upstream attempts</small></article>
+      <!-- ACTIVITY VIEW -->
+      <section x-show="activity" x-cloak class="view" aria-label="Activity">
+        <header class="view-header">
+          <div>
+            <h2>Activity</h2>
+            <p>Active provider health, recent routed requests, and quota estimates.</p>
+          </div>
+          <button id="export" class="btn btn-secondary btn-sm" type="button">Export JSON</button>
+        </header>
+
+        <div class="kpi-grid">
+          <div class="kpi surface"><span class="kpi-label">Active providers</span><strong id="metric-providers">0</strong><span id="metric-providers-sub" class="muted">Enabled</span></div>
+          <div class="kpi surface"><span class="kpi-label">Free routes</span><strong id="metric-offers">0</strong><span class="muted">Verified zero-cost</span></div>
+          <div class="kpi surface"><span class="kpi-label">Unique models</span><strong id="metric-models">0</strong><span class="muted">Canonical IDs</span></div>
+          <div class="kpi surface"><span class="kpi-label">Success rate</span><strong id="metric-success">—</strong><span class="muted">Recent attempts</span></div>
         </div>
 
-        <section class="panel">
-          <div class="panel-heading"><div><h2>Active providers status</h2><p>Only enabled providers are listed here.</p></div></div>
-          <div class="table-wrap">
-            <table>
-              <thead><tr><th>Provider</th><th>Status</th><th>Free models</th><th>Last sync</th><th>Detail</th></tr></thead>
+        <div class="surface">
+          <h3 class="card-title">Active providers</h3>
+          <div class="table-scroll">
+            <table class="data-table">
+              <thead><tr><th>Provider</th><th>Status</th><th>Models</th><th>Last sync</th><th>Detail</th></tr></thead>
               <tbody id="active-providers-body"></tbody>
             </table>
           </div>
-        </section>
+        </div>
 
-        <section class="panel">
-          <div class="panel-heading">
-            <div><h2>Recent requests</h2><p>Latest routed attempts with latency and selection reason.</p></div>
-            <button id="export" class="button subtle small-btn" type="button">Export JSON</button>
-          </div>
-          <div class="table-wrap">
-            <table>
-              <thead><tr><th>Time</th><th>Provider / model</th><th>Outcome</th><th>Duration</th><th>TTFB</th><th>Reason</th></tr></thead>
+        <div class="surface">
+          <h3 class="card-title">Recent requests</h3>
+          <div class="table-scroll">
+            <table class="data-table">
+              <thead><tr><th>Time</th><th>Route</th><th>Status</th><th>Duration</th><th>TTFB</th><th>Reason</th></tr></thead>
               <tbody id="history-body"></tbody>
             </table>
           </div>
-        </section>
+        </div>
 
-        <section class="panel">
-          <details class="raw-details">
-            <summary>Advanced routing metrics &amp; local quotas</summary>
-            <div class="table-wrap spaced-sm">
-              <table>
-                <thead><tr><th>Quota group</th><th>Minute use</th><th>UTC day use</th><th>Cooldown</th></tr></thead>
+        <div class="surface">
+          <details class="details-block">
+            <summary>Local quotas &amp; raw metrics JSON</summary>
+            <div class="table-scroll spaced">
+              <table class="data-table">
+                <thead><tr><th>Quota group</th><th>Minute</th><th>UTC day</th><th>Cooldown</th></tr></thead>
                 <tbody id="quotas-body"></tbody>
               </table>
             </div>
             <pre id="stats-json">No observations yet.</pre>
           </details>
-        </section>
+        </div>
       </section>
-    </div>
-  </main>
+    </main>
+  </div>
 
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
-  <footer>Open LLM Router · Strictly-free local gateway · Pure Go + Alpine.js</footer>
 </body>
 </html>
