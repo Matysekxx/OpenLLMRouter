@@ -28,7 +28,7 @@
         <span id="auth-error" class="form-error" role="alert"></span>
         <button id="connect" class="btn btn-primary btn-block" type="submit">Sign in</button>
       </form>
-      <p class="auth-foot">Use localhost, an SSH tunnel, or HTTPS for remote access.</p>
+      <p class="auth-foot">Run <code>olr init</code> to generate a token, or paste your <code>OLR_TOKEN</code>.</p>
     </div>
   </section>
 
@@ -291,8 +291,10 @@
           <div class="surface">
             <div class="panel-top">
               <div class="seg-tabs" id="client-tabs" role="tablist" aria-label="Client type">
-                <button type="button" class="seg-tab active" data-client="codex">Codex CLI</button>
+                <button type="button" class="seg-tab active" data-client="codex">Codex</button>
                 <button type="button" class="seg-tab" data-client="opencode">OpenCode</button>
+                <button type="button" class="seg-tab" data-client="aider">Aider</button>
+                <button type="button" class="seg-tab" data-client="ide">IDE / Generic</button>
                 <button type="button" class="seg-tab" data-client="curl">cURL</button>
               </div>
               <div class="inline-group">

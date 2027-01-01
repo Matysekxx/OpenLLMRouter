@@ -118,4 +118,71 @@ func TestRealWorldProviderSchemas(t *testing.T) {
 	if !ovh["Meta-Llama-3_3-70B-Instruct"] || len(ovh) != 1 {
 		t.Fatalf("ovh unexpected: %+v", ovh)
 	}
+
+	// Waterfall: admits -free and waterfall/free-smart, rejects audio & paid models
+	wf := syncAndIDs(t, core.ProviderConfig{ID: "waterfall", Discovery: "free_alias", FreeSuffixes: []string{"-free", ":free"}, FreeExact: []string{"waterfall/free-smart"}}, `{"data":[
+		{"id":"waterfall/free-smart","owned_by":"waterfall"},
+		{"id":"gemma-4-31b-free","owned_by":"waterfall"},
+		{"id":"lyria-3-clip-preview-free","owned_by":"waterfall"},
+		{"id":"paid/claude-sonnet","pricing":{"prompt":"0.003","completion":"0.015"}}
+	]}`)
+	if !wf["waterfall/free-smart"] || !wf["gemma-4-31b-free"] || len(wf) != 2 {
+		t.Fatalf("waterfall unexpected: %+v", wf)
+	}
+
+	// Puter: uses puterId, context, tool_call, modalities, and array capabilities
+	puterSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprint(w, `{"models":[
+			{"puterId":"alibaba:deepseek/deepseek-v4-flash-0731","id":"deepseek-v4-flash-0731","context":1000000,"tool_call":true,"modalities":{"input":["text","image"],"output":["text"]},"capabilities":["Reasoning","TG"],"features":["function-calling","structured-outputs"]}
+		]}`)
+	}))
+	defer puterSrv.Close()
+	puterCfg := core.Defaults()
+	puterCfg.DataDir = t.TempDir()
+	puterCfg.Providers = []core.ProviderConfig{{
+		ID:                   "puter",
+		BaseURL:              puterSrv.URL + "/v1",
+		AllowHTTP:            true,
+		Enabled:              true,
+		Discovery:            "free_tier",
+		IgnoreCatalogPricing: true,
+	}}
+	puterMgr := newManager(t, puterCfg)
+	if err := puterMgr.Sync(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	puterOffers := puterMgr.Available(time.Now())
+	if len(puterOffers) != 1 || puterOffers[0].ModelID != "alibaba:deepseek/deepseek-v4-flash-0731" {
+		t.Fatalf("puter unexpected offers: %+v", puterOffers)
+	}
+	pc := puterOffers[0].Capabilities
+	if pc.Context != 1000000 || !pc.Tools || !pc.Vision || !pc.Reasoning || !pc.Structured {
+		t.Fatalf("puter unexpected capabilities: %+v", pc)
+	}
+
+	// Moondream: top-level input_modalities sets Vision, IgnoreCatalogPricing admits despite reference price
+	mdSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprint(w, `{"data":[
+			{"id":"moondream/moondream3-preview","context_length":32000,"input_modalities":["text","image"],"output_modalities":["text"],"pricing":{"prompt":"0.0000003","completion":"0.0000025"}}
+		]}`)
+	}))
+	defer mdSrv.Close()
+	mdCfg := core.Defaults()
+	mdCfg.DataDir = t.TempDir()
+	mdCfg.Providers = []core.ProviderConfig{{
+		ID:                   "moondream",
+		BaseURL:              mdSrv.URL + "/v1",
+		AllowHTTP:            true,
+		Enabled:              true,
+		Discovery:            "free_tier",
+		IgnoreCatalogPricing: true,
+	}}
+	mdMgr := newManager(t, mdCfg)
+	if err := mdMgr.Sync(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	mdOffers := mdMgr.Available(time.Now())
+	if len(mdOffers) != 1 || mdOffers[0].ModelID != "moondream/moondream3-preview" || !mdOffers[0].Capabilities.Vision {
+		t.Fatalf("moondream unexpected offers: %+v", mdOffers)
+	}
 }

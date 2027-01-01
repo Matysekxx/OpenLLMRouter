@@ -26,7 +26,7 @@ func TestBuiltinProviderRegistry(t *testing.T) {
 		"routeway", "bazaarlink", "mistral", "groq", "cerebras",
 		"nvidia", "google", "cohere", "zhipu", "huggingface",
 		"ollama", "ovh", "aihorde", "llm7", "pollinations",
-		"60db", "modelscopeintl",
+		"60db", "modelscopeintl", "waterfall", "puter", "moondream",
 	} {
 		b, ok := LookupBuiltin(id)
 		if !ok {

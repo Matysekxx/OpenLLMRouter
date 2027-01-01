@@ -670,9 +670,9 @@
 
     if (activeClient === "codex") {
       pre.textContent = [
-        `# Isolated Codex CLI (leaves ~/.codex untouched):      olr codex`,
         `# Isolated Codex Desktop (leaves ~/.codex untouched):  olr codex -desktop`,
-        `# Permanent ~/.codex setup (uses direct API key):      olr codex -setup`,
+        `# Isolated Codex CLI (leaves ~/.codex untouched):      olr codex`,
+        `# Permanent ~/.codex setup:                            olr codex -setup`,
         ``,
         `model = ${JSON.stringify(model)}`,
         `model_provider = "olr"`,
@@ -686,7 +686,7 @@
         `experimental_bearer_token = "<your-OLR_TOKEN>"`,
         `requires_openai_auth = false`,
       ].join("\n");
-      hint.textContent = "Run `olr codex` or `olr codex -desktop` to launch in an isolated ~/.codex-olr profile so your normal ~/.codex stays untouched.";
+      hint.textContent = "Run `olr codex -desktop` or `olr codex` to launch in an isolated ~/.codex-olr profile so your default ~/.codex stays untouched.";
     } else if (activeClient === "opencode") {
       const openCodeModels = {};
       for (const m of autoModesList) openCodeModels[m.model_id] = { name: m.name };
@@ -703,7 +703,30 @@
           },
         },
       }, null, 2);
-      hint.textContent = "Save as opencode.json in your project or OpenCode config directory.";
+      hint.textContent = "Run `olr opencode` to launch in an isolated ~/.opencode-olr profile, or `olr opencode -setup` to write ./opencode.json.";
+    } else if (activeClient === "aider") {
+      pre.textContent = [
+        `# One-command launch (does not modify ~/.aider.conf.yml):`,
+        `olr aider -model ${model}`,
+        ``,
+        `# Or run Aider directly:`,
+        `aider --openai-api-base ${base} --openai-api-key "$OLR_TOKEN" --model openai/${model}`,
+      ].join("\n");
+      hint.textContent = "Aider connects directly through Open LLM Router with zero config files modified.";
+    } else if (activeClient === "ide") {
+      pre.textContent = [
+        `# Cursor, Cline, Roo Code, Continue, LibreChat, Open WebUI, etc.`,
+        `Base URL: ${base}`,
+        `API Key:  <your-OLR_TOKEN>`,
+        `Model:    ${model}`,
+        ``,
+        `# Available endpoints:`,
+        `GET  ${base}/models`,
+        `POST ${base}/chat/completions`,
+        `POST ${base}/responses`,
+        `GET  ${base}/codex/models`,
+      ].join("\n");
+      hint.textContent = "Works with any OpenAI-compatible IDE extension, chat UI, or SDK.";
     } else {
       pre.textContent = `curl -sS ${base}/chat/completions \\\n  -H "Authorization: Bearer $OLR_TOKEN" \\\n  -H "Content-Type: application/json" \\\n  -d '${JSON.stringify({ model, messages: [{ role: "user", content: "Hello!" }] })}'`;
       hint.textContent = "Set OLR_TOKEN in your environment and run from any terminal.";
@@ -909,8 +932,15 @@
   });
   $("client-model").addEventListener("change", updateSnippet);
   $("copy-snippet").addEventListener("click", async () => {
-    try { await navigator.clipboard.writeText($("snippet-output").textContent); tell("Copied configuration."); }
-    catch (_) { tell("Clipboard unavailable — copy manually.", true); }
+    const btn = $("copy-snippet");
+    try {
+      await navigator.clipboard.writeText($("snippet-output").textContent);
+      tell("Copied configuration.");
+      btn.textContent = "Copied";
+      setTimeout(() => { btn.textContent = "Copy"; }, 1500);
+    } catch (_) {
+      tell("Clipboard unavailable — copy manually.", true);
+    }
   });
   $("download-codex").addEventListener("click", async () => {
     try {

@@ -28,6 +28,10 @@ func firstNonEmpty(vals ...string) string {
 }
 
 func readDotEnvToken(path string) string {
+	return readDotEnvTokenForKey(path, "OLR_TOKEN")
+}
+
+func readDotEnvTokenForKey(path, key string) string {
 	f, err := os.Open(path)
 	if err != nil {
 		return ""
@@ -43,7 +47,7 @@ func readDotEnvToken(path string) string {
 			line = strings.TrimSpace(strings.TrimPrefix(line, "export "))
 		}
 		k, v, ok := strings.Cut(line, "=")
-		if !ok || strings.TrimSpace(k) != "OLR_TOKEN" {
+		if !ok || strings.TrimSpace(k) != key {
 			continue
 		}
 		v = strings.TrimSpace(v)

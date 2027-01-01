@@ -324,6 +324,19 @@ var builtinList = []BuiltinProvider{
 		FreeSuffixes: []string{"-free"},
 		Evidence:     "https://beatapi.io (documented -free models)",
 	},
+	{
+		ID:           "waterfall",
+		Name:         "Waterfall",
+		Category:     "aggregator",
+		KeyURL:       "https://getwaterfall.org",
+		FreeNote:     "Free -free models & waterfall/free-smart (no card)",
+		BaseURL:      "https://api.getwaterfall.org/v1",
+		APIKeyEnv:    "WATERFALL_API_KEY",
+		Discovery:    "free_alias",
+		FreeSuffixes: []string{"-free", ":free"},
+		FreeExact:    []string{"waterfall/free-smart"},
+		Evidence:     "https://getwaterfall.org (documented -free models and free-smart router)",
+	},
 
 	// ── Keyless / Anonymous Free Providers ───────────────────────────────────
 	{
@@ -428,6 +441,8 @@ var builtinList = []BuiltinProvider{
 	{ID: "60db", Name: "60db", Category: "community", KeyURL: "https://60db.ai", FreeNote: "Shared monthly free chat credits", BaseURL: "https://api.60db.ai/v1", APIKeyEnv: "SIXTYDB_API_KEY", Discovery: "free_tier", Evidence: "https://api.60db.ai"},
 	{ID: "freeai", Name: "FreeAI", Category: "community", KeyURL: "https://free.ai", FreeNote: "Free chat API", BaseURL: "https://api.free.ai", APIKeyEnv: "FREEAI_API_KEY", Discovery: "free_tier", Evidence: "https://free.ai"},
 	{ID: "jamai", Name: "JamAI Base", Category: "community", KeyURL: "https://cloud.jamaibase.com", FreeNote: "Monthly free ELLM allowance", BaseURL: "https://api.jamaibase.com/api/v1", APIKeyEnv: "JAMAI_API_KEY", Discovery: "free_tier", Evidence: "https://jamaibase.com"},
+	{ID: "puter", Name: "Puter", Category: "community", KeyURL: "https://puter.com", FreeNote: "Free Puter account monthly AI credits (90+ models)", BaseURL: "https://api.puter.com/puterai/openai/v1", ModelsPath: "/puterai/chat/models/details", APIKeyEnv: "PUTER_API_KEY", Discovery: "free_tier", IgnoreCatalogPricing: true, Evidence: "https://puter.com (free Puter user-pays account credits)"},
+	{ID: "moondream", Name: "Moondream", Category: "community", KeyURL: "https://console.moondream.ai", FreeNote: "5,000 free vision-chat requests/day (no card)", BaseURL: "https://api.moondream.ai/v1", APIKeyEnv: "MOONDREAM_API_KEY", Discovery: "free_tier", IgnoreCatalogPricing: true, Evidence: "https://console.moondream.ai (5,000 free requests/day)"},
 }
 
 var builtinIndex = func() map[string]BuiltinProvider {

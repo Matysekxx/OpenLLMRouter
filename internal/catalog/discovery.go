@@ -30,33 +30,39 @@ type modelItem struct {
 	SupportedEndpointTypes []string        `json:"supported_endpoint_types"`
 	EndpointCapabilities   []string        `json:"endpoint_capabilities"`
 
-	ID                    string   `json:"id"`
-	Name                  string   `json:"name"`
-	Model                 string   `json:"model"`
-	ModelID               string   `json:"model_id"`
-	Slug                  string   `json:"slug"`
-	Tier                  string   `json:"tier"`
-	AccessTier            string   `json:"access_tier"`
-	AccessTiers           []string `json:"access_tiers"`
-	ModelType             string   `json:"model_type"`
-	Type                  string   `json:"type"`
-	Modality              string   `json:"modality"`
-	SupportsChat          *bool    `json:"supports_chat"`
-	SupportsTools         bool     `json:"supports_tools"`
-	SupportsVision        bool     `json:"supports_vision"`
-	SupportsReasoning     bool     `json:"supports_reasoning"`
-	PricePerMillion       *float64 `json:"pricepermilliontokens"`
-	OutputPricePerMillion *float64 `json:"output_pricepermilliontokens"`
-	CapabilitiesObj       struct {
-		Tools     bool `json:"tools"`
-		Vision    bool `json:"vision"`
-		Reasoning bool `json:"reasoning"`
-	} `json:"capabilities"`
-	ContextLength       int                        `json:"context_length"`
-	ContextWindow       int                        `json:"context_window"`
-	MaxModelLen         int                        `json:"max_model_len"`
-	MaxContextLength    int                        `json:"max_context_length"`
-	CtxLen              int                        `json:"ctx_len"`
+	ID                    string          `json:"id"`
+	PuterID               string          `json:"puterId"`
+	Name                  string          `json:"name"`
+	Model                 string          `json:"model"`
+	ModelID               string          `json:"model_id"`
+	Slug                  string          `json:"slug"`
+	Tier                  string          `json:"tier"`
+	AccessTier            string          `json:"access_tier"`
+	AccessTiers           []string        `json:"access_tiers"`
+	ModelType             string          `json:"model_type"`
+	Type                  string          `json:"type"`
+	Modality              string          `json:"modality"`
+	SupportsChat          *bool           `json:"supports_chat"`
+	SupportsTools         bool            `json:"supports_tools"`
+	SupportsVision        bool            `json:"supports_vision"`
+	SupportsReasoning     bool            `json:"supports_reasoning"`
+	ToolCall              bool            `json:"tool_call"`
+	Features              []string        `json:"features"`
+	PricePerMillion       *float64        `json:"pricepermilliontokens"`
+	OutputPricePerMillion *float64        `json:"output_pricepermilliontokens"`
+	CapabilitiesRaw       json.RawMessage `json:"capabilities"`
+	Context               int             `json:"context"`
+	ContextLength         int             `json:"context_length"`
+	ContextWindow         int             `json:"context_window"`
+	MaxModelLen           int             `json:"max_model_len"`
+	MaxContextLength      int             `json:"max_context_length"`
+	CtxLen                int             `json:"ctx_len"`
+	InputModalities       []string        `json:"input_modalities"`
+	OutputModalities      []string        `json:"output_modalities"`
+	Modalities            struct {
+		Input  []string `json:"input"`
+		Output []string `json:"output"`
+	} `json:"modalities"`
 	Pricing             map[string]json.RawMessage `json:"pricing"`
 	SupportedParameters []string                   `json:"supported_parameters"`
 	Architecture        struct {
@@ -66,6 +72,10 @@ type modelItem struct {
 }
 
 func (item *modelItem) resolveID() {
+	if p := strings.TrimSpace(item.PuterID); p != "" {
+		item.ID = p
+		return
+	}
 	if item.ID == "" {
 		for _, cand := range []string{item.Name, item.Model, item.ModelID, item.Slug} {
 			if strings.TrimSpace(cand) != "" {
@@ -139,16 +149,18 @@ func isNonChatModel(id string, item modelItem) bool {
 			return true
 		}
 	}
-	if len(item.Architecture.OutputModalities) > 0 {
-		hasText := false
-		for _, m := range item.Architecture.OutputModalities {
-			if strings.EqualFold(m, "text") {
-				hasText = true
-				break
+	for _, outs := range [][]string{item.Architecture.OutputModalities, item.OutputModalities, item.Modalities.Output} {
+		if len(outs) > 0 {
+			hasText := false
+			for _, m := range outs {
+				if strings.EqualFold(m, "text") {
+					hasText = true
+					break
+				}
 			}
-		}
-		if !hasText {
-			return true
+			if !hasText {
+				return true
+			}
 		}
 	}
 	lower := strings.ToLower(id)
@@ -426,11 +438,50 @@ func offeringFromRule(p core.ProviderConfig, r core.ModelRule, now time.Time) co
 func (item modelItem) capabilities() core.Capabilities {
 	c := core.Capabilities{
 		Context:   item.ContextLength,
-		Tools:     item.SupportsTools || item.CapabilitiesObj.Tools,
-		Vision:    item.SupportsVision || item.CapabilitiesObj.Vision,
-		Reasoning: item.SupportsReasoning || item.CapabilitiesObj.Reasoning,
+		Tools:     item.SupportsTools || item.ToolCall,
+		Vision:    item.SupportsVision,
+		Reasoning: item.SupportsReasoning,
 	}
-	for _, v := range []int{item.ContextWindow, item.MaxModelLen, item.MaxContextLength, item.CtxLen} {
+	if raw := strings.TrimSpace(string(item.CapabilitiesRaw)); len(raw) > 0 {
+		switch raw[0] {
+		case '{':
+			var obj struct {
+				Tools     bool `json:"tools"`
+				Vision    bool `json:"vision"`
+				Reasoning bool `json:"reasoning"`
+			}
+			if json.Unmarshal(item.CapabilitiesRaw, &obj) == nil {
+				c.Tools = c.Tools || obj.Tools
+				c.Vision = c.Vision || obj.Vision
+				c.Reasoning = c.Reasoning || obj.Reasoning
+			}
+		case '[':
+			var arr []string
+			if json.Unmarshal(item.CapabilitiesRaw, &arr) == nil {
+				for _, capName := range arr {
+					switch strings.ToLower(strings.TrimSpace(capName)) {
+					case "reasoning":
+						c.Reasoning = true
+					case "vision", "vu":
+						c.Vision = true
+					case "tools", "function-calling":
+						c.Tools = true
+					}
+				}
+			}
+		}
+	}
+	for _, f := range item.Features {
+		switch strings.ToLower(strings.TrimSpace(f)) {
+		case "function-calling", "tools":
+			c.Tools = true
+		case "structured-outputs":
+			c.Structured = true
+		case "reasoning":
+			c.Reasoning = true
+		}
+	}
+	for _, v := range []int{item.Context, item.ContextWindow, item.MaxModelLen, item.MaxContextLength, item.CtxLen} {
 		if c.Context <= 0 && v > 0 {
 			c.Context = v
 		}
@@ -448,9 +499,11 @@ func (item modelItem) capabilities() core.Capabilities {
 			c.Structured = true
 		}
 	}
-	for _, v := range item.Architecture.InputModalities {
-		if v == "image" {
-			c.Vision = true
+	for _, ins := range [][]string{item.Architecture.InputModalities, item.InputModalities, item.Modalities.Input} {
+		for _, v := range ins {
+			if strings.EqualFold(v, "image") {
+				c.Vision = true
+			}
 		}
 	}
 	// The response wire protocol is an endpoint property, never inferred from
