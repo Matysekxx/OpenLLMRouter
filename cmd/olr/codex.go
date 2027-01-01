@@ -211,10 +211,27 @@ func findCodexDesktopBinary(override string) (string, error) {
 	}
 	switch runtime.GOOS {
 	case "windows":
+		// Official MSIX AppExecutionAlias for OpenAI.Codex desktop app
+		// (preserves MSIX package identity and inherits CODEX_HOME).
+		if p, err := exec.LookPath("chatgpt-desktop.exe"); err == nil {
+			return p, nil
+		}
+		if localAppData := os.Getenv("LOCALAPPDATA"); localAppData != "" {
+			alias := filepath.Join(localAppData, "Microsoft", "WindowsApps", "chatgpt-desktop.exe")
+			if _, err := os.Stat(alias); err == nil {
+				return alias, nil
+			}
+			matches, _ := filepath.Glob(filepath.Join(localAppData, "Microsoft", "WindowsApps", "OpenAI.Codex_*", "chatgpt-desktop.exe"))
+			if len(matches) > 0 {
+				return matches[0], nil
+			}
+		}
 		if installDir := windowsCodexAppInstallDir(); installDir != "" {
-			exe := filepath.Join(installDir, "app", "Codex.exe")
-			if st, err := os.Stat(exe); err == nil && !st.IsDir() {
-				return exe, nil
+			for _, name := range []string{"ChatGPT.exe", "Codex.exe"} {
+				exe := filepath.Join(installDir, "app", name)
+				if st, err := os.Stat(exe); err == nil && !st.IsDir() {
+					return exe, nil
+				}
 			}
 		}
 	case "darwin":
