@@ -21,7 +21,7 @@ func TestNormalizeRouterBaseURL(t *testing.T) {
 	}
 }
 
-func TestChooseCodexModelAndArgs(t *testing.T) {
+func TestChooseCodexModel(t *testing.T) {
 	slugs := []string{"auto", "auto:coding", "llama-3.3-70b"}
 	m, err := chooseCodexModel(slugs, "")
 	if err != nil || m != "auto" {
@@ -30,36 +30,94 @@ func TestChooseCodexModelAndArgs(t *testing.T) {
 	if _, err := chooseCodexModel(slugs, "missing"); err == nil {
 		t.Fatal("expected error for missing model")
 	}
-	args := codexCLIArgs("http://127.0.0.1:8080/v1", `C:\tmp\models.json`, "auto:coding", []string{"--full-auto"})
-	joined := strings.Join(args, " ")
-	if !strings.Contains(joined, `model="auto:coding"`) || !strings.Contains(joined, `model_provider="olr"`) || !strings.Contains(joined, `--full-auto`) {
-		t.Fatalf("unexpected args: %v", args)
-	}
 }
 
 func TestSetupCodexFilesInDir(t *testing.T) {
 	dir := t.TempDir()
-	cfgPath, catPath, err := setupCodexFilesInDir(dir, "http://127.0.0.1:8080/v1", "auto", []byte(`{"models":[]}`))
+	cfgPath := filepath.Join(dir, "config.toml")
+	if err := os.WriteFile(cfgPath, []byte("[projects.'C:/work']\ntrust_level = \"trusted\"\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	gotCfg, catPath, err := setupCodexFilesInDir(dir, "http://127.0.0.1:8080/v1", "sk-test-token", "auto", []byte(`{"models":[]}`))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(catPath); err != nil {
 		t.Fatalf("catalog not written: %v", err)
 	}
-	raw, err := os.ReadFile(cfgPath)
+	raw, err := os.ReadFile(gotCfg)
 	if err != nil {
 		t.Fatal(err)
 	}
 	text := string(raw)
-	if !strings.Contains(text, `model = "auto"`) || !strings.Contains(text, `[model_providers.olr]`) || !strings.Contains(text, filepath.ToSlash(catPath)) {
-		t.Fatalf("unexpected config.toml:\n%s", text)
+	for _, want := range []string{
+		`model = "auto"`,
+		`model_provider = "olr"`,
+		`web_search = "disabled"`,
+		`[model_providers.olr]`,
+		`experimental_bearer_token = "sk-test-token"`,
+		`requires_openai_auth = false`,
+		filepath.ToSlash(catPath),
+		`[projects.'C:/work']`,
+	} {
+		if !strings.Contains(text, want) {
+			t.Fatalf("missing %q in config.toml:\n%s", want, text)
+		}
+	}
+	if _, err := os.Stat(cfgPath + ".bak"); err != nil {
+		t.Fatalf("expected backup config.toml.bak: %v", err)
 	}
 	// Re-running should replace the managed block cleanly without duplicating it.
-	if _, _, err := setupCodexFilesInDir(dir, "http://127.0.0.1:8080/v1", "auto:coding", []byte(`{"models":[]}`)); err != nil {
+	if _, _, err := setupCodexFilesInDir(dir, "http://127.0.0.1:8080/v1", "sk-next-token", "auto:coding", []byte(`{"models":[]}`)); err != nil {
 		t.Fatal(err)
 	}
-	raw2, _ := os.ReadFile(cfgPath)
-	if strings.Count(string(raw2), olrBlockStart) != 1 || !strings.Contains(string(raw2), `model = "auto:coding"`) {
-		t.Fatalf("managed block duplicated or not updated:\n%s", string(raw2))
+	raw2, _ := os.ReadFile(gotCfg)
+	text2 := string(raw2)
+	if strings.Count(text2, olrBlockStart) != 1 || !strings.Contains(text2, `model = "auto:coding"`) || !strings.Contains(text2, `experimental_bearer_token = "sk-next-token"`) || !strings.Contains(text2, `[projects.'C:/work']`) {
+		t.Fatalf("managed block duplicated or not updated:\n%s", text2)
+	}
+}
+
+func TestReplaceEnvVar(t *testing.T) {
+	env := []string{"FOO=bar", "CODEX_HOME=old", "BAZ=1"}
+	got := replaceEnvVar(env, "CODEX_HOME", "new")
+	count := 0
+	foundNew := false
+	for _, e := range got {
+		if strings.HasPrefix(e, "CODEX_HOME=") {
+			count++
+			if e == "CODEX_HOME=new" {
+				foundNew = true
+			}
+		}
+	}
+	if count != 1 || !foundNew {
+		t.Fatalf("expected single replaced CODEX_HOME=new, got %v", got)
+	}
+	got2 := replaceEnvVar([]string{"FOO=bar"}, "OLR_TOKEN", "abc")
+	if got2[len(got2)-1] != "OLR_TOKEN=abc" {
+		t.Fatalf("expected appended OLR_TOKEN=abc, got %v", got2)
+	}
+}
+
+func TestReadDotEnvToken(t *testing.T) {
+	dir := t.TempDir()
+	envPath := filepath.Join(dir, ".env")
+	content := "# comment\nOTHER=1\nOLR_TOKEN=\"my-secret-token\"\n"
+	if err := os.WriteFile(envPath, []byte(content), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if got := readDotEnvToken(envPath); got != "my-secret-token" {
+		t.Fatalf("expected my-secret-token, got %q", got)
+	}
+	content2 := "export OLR_TOKEN='single-quoted'\n"
+	if err := os.WriteFile(envPath, []byte(content2), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if got := readDotEnvToken(envPath); got != "single-quoted" {
+		t.Fatalf("expected single-quoted, got %q", got)
+	}
+	if got := readDotEnvToken(filepath.Join(dir, "missing.env")); got != "" {
+		t.Fatalf("expected empty for missing file, got %q", got)
 	}
 }

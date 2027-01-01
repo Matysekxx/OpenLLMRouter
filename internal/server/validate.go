@@ -18,7 +18,8 @@ func only(m object, allowed string) error {
 }
 func validateTool(t object, responses bool) error {
 	if responses {
-		if stringField(t, "type") == "custom" {
+		switch stringField(t, "type") {
+		case "custom":
 			if e := only(t, "type name description format"); e != nil {
 				return e
 			}
@@ -29,6 +30,25 @@ func validateTool(t object, responses bool) error {
 				kind := stringField(asObject(f), "type")
 				if kind != "text" && kind != "grammar" {
 					return fmt.Errorf("unsupported custom tool format")
+				}
+			}
+			return nil
+		case "namespace":
+			if e := only(t, "type name description tools"); e != nil {
+				return e
+			}
+			nested, ok := t["tools"].([]any)
+			if !ok {
+				return fmt.Errorf("namespace tools must be an array")
+			}
+			for _, item := range nested {
+				nt := asObject(item)
+				kind := stringField(nt, "type")
+				if kind != "function" && kind != "custom" {
+					return fmt.Errorf("only client function/custom tools are allowed inside namespace; hosted tools disabled")
+				}
+				if e := validateTool(nt, true); e != nil {
+					return e
 				}
 			}
 			return nil

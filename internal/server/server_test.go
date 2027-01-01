@@ -341,6 +341,38 @@ func TestCustomClientToolNativeOnly(t *testing.T) {
 		t.Fatal("hosted tool accepted")
 	}
 }
+func TestCodexResponsesCompatibilityAndNamespaceValidation(t *testing.T) {
+	payload := `{
+		"model":"auto",
+		"input":[{"type":"message","role":"user","content":[{"type":"input_text","text":"hi"}]}],
+		"client_metadata":{"codex_version":"0.180.0"},
+		"reasoning":{"summary":"auto"},
+		"include":["reasoning.encrypted_content"],
+		"tools":[
+			{"type":"function","name":"exec_command","description":"run","parameters":{"type":"object"},"strict":false},
+			{"type":"namespace","name":"message_user","description":"ask","tools":[
+				{"type":"function","name":"request_user_input","description":"ask","parameters":{"type":"object"},"strict":false}
+			]}
+		]
+	}`
+	p, err := parseRequest([]byte(payload), true)
+	if err != nil {
+		t.Fatalf("expected Codex v0.180.0 payload to parse, got %v", err)
+	}
+	if p.bridgeError != nil {
+		t.Fatalf("expected Codex v0.180.0 payload to bridge cleanly, got %v", p.bridgeError)
+	}
+	tools := asArray(p.bridge["tools"])
+	if len(tools) != 1 || stringField(asObject(asObject(tools[0])["function"]), "name") != "exec_command" {
+		t.Fatalf("expected only top-level function tool after skipping namespace, got %#v", tools)
+	}
+
+	// Hosted tool nested inside a namespace must still be rejected.
+	bad := `{"model":"auto","input":"hi","tools":[{"type":"namespace","name":"bad","tools":[{"type":"web_search"}]}]}`
+	if _, err := parseRequest([]byte(bad), true); err == nil {
+		t.Fatal("hosted web_search inside namespace must be rejected")
+	}
+}
 func TestMaxAttemptsHeaderPreventsBenchmarkFallback(t *testing.T) {
 	var countA, countB atomic.Int32
 	a := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { countA.Add(1); w.WriteHeader(503) }))

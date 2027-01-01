@@ -42,28 +42,27 @@ docker compose up -d --build
 
 Open `http://127.0.0.1:8080/dashboard/` and unlock with `OLR_TOKEN`.
 
-## Connect Codex (one-command launch or auto-setup)
+## Connect Codex (isolated launch or permanent setup)
 
-Launch Codex CLI directly with all live free models and Auto Modes pre-loaded (fetches `/v1/codex/models` into a temp catalog and passes `--config` overrides to `codex`):
+Launch **Codex CLI** or **Codex Desktop** in an isolated `CODEX_HOME` (`~/.codex-olr`) with the live free catalog and direct API key auto-configured. Your default `~/.codex` profile (OpenAI / Astra) is **never modified** — closing the window and opening Codex normally brings back your default setup.
 
 ```powershell
-# Windows (PowerShell)
-$env:OLR_TOKEN = "replace-with-a-strong-random-token"
-.\dist\olr-windows-amd64.exe codex
+# Windows (PowerShell) — token can come from OLR_TOKEN, -token, or .env
+.\dist\olr-windows-amd64.exe codex -token <your-token>
+.\dist\olr-windows-amd64.exe codex -desktop -token <your-token>
 # Optional: pick a specific model or pass extra flags to codex after --
 .\dist\olr-windows-amd64.exe codex -model auto:coding -- --full-auto
 ```
 
 ```sh
 # Linux x64
-export OLR_TOKEN="replace-with-a-strong-random-token"
-./dist/olr-linux-amd64 codex
+./dist/olr-linux-amd64 codex -token <your-token>
 ```
 
-Or auto-configure **Codex Desktop & CLI** by writing `~/.codex/olr-models.json` and updating `~/.codex/config.toml` (backs up existing config to `config.toml.bak`):
+If you prefer writing the Open LLM Router profile permanently into `~/.codex/config.toml` (backs up existing config to `config.toml.bak`):
 
 ```powershell
-.\dist\olr-windows-amd64.exe codex -setup
+.\dist\olr-windows-amd64.exe codex -setup -token <your-token>
 ```
 
 Manual `~/.codex/config.toml` snippet:
@@ -71,13 +70,15 @@ Manual `~/.codex/config.toml` snippet:
 ```toml
 model = "auto"
 model_provider = "olr"
-model_catalog_url = "http://127.0.0.1:8080/v1/codex/models"
+model_catalog_json = "~/.codex-olr/olr-models.json"
+web_search = "disabled"
 
 [model_providers.olr]
 name = "Open LLM Router"
 base_url = "http://127.0.0.1:8080/v1"
-env_key = "OLR_TOKEN"
 wire_api = "responses"
+experimental_bearer_token = "<your-token>"
+requires_openai_auth = false
 ```
 
 ## Build from source

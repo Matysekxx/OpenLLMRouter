@@ -670,21 +670,23 @@
 
     if (activeClient === "codex") {
       pre.textContent = [
-        `# One-command Codex CLI launch:  olr codex`,
-        `# Auto-configure Codex Desktop:  olr codex -setup`,
+        `# Isolated Codex CLI (leaves ~/.codex untouched):      olr codex`,
+        `# Isolated Codex Desktop (leaves ~/.codex untouched):  olr codex -desktop`,
+        `# Permanent ~/.codex setup (uses direct API key):      olr codex -setup`,
         ``,
         `model = ${JSON.stringify(model)}`,
         `model_provider = "olr"`,
-        `model_catalog_url = ${JSON.stringify(base + "/codex/models")}`,
-        `# Offline alternative: model_catalog_json = "~/.codex/olr-models.json"`,
+        `model_catalog_json = "~/.codex-olr/olr-models.json"`,
+        `web_search = "disabled"`,
         ``,
         `[model_providers.olr]`,
         `name = "Open LLM Router"`,
         `base_url = ${JSON.stringify(base)}`,
-        `env_key = "OLR_TOKEN"`,
         `wire_api = "responses"`,
+        `experimental_bearer_token = "<your-OLR_TOKEN>"`,
+        `requires_openai_auth = false`,
       ].join("\n");
-      hint.textContent = "Run `olr codex` to launch Codex CLI directly, `olr codex -setup` to write ~/.codex/config.toml & olr-models.json, or paste the snippet manually.";
+      hint.textContent = "Run `olr codex` or `olr codex -desktop` to launch in an isolated ~/.codex-olr profile so your normal ~/.codex stays untouched.";
     } else if (activeClient === "opencode") {
       const openCodeModels = {};
       for (const m of autoModesList) openCodeModels[m.model_id] = { name: m.name };

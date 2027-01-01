@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bufio"
 	"encoding/json"
 	"errors"
 	"flag"
@@ -24,6 +25,55 @@ func firstNonEmpty(vals ...string) string {
 		}
 	}
 	return ""
+}
+
+func readDotEnvToken(path string) string {
+	f, err := os.Open(path)
+	if err != nil {
+		return ""
+	}
+	defer f.Close()
+	sc := bufio.NewScanner(f)
+	for sc.Scan() {
+		line := strings.TrimSpace(sc.Text())
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		if strings.HasPrefix(line, "export ") {
+			line = strings.TrimSpace(strings.TrimPrefix(line, "export "))
+		}
+		k, v, ok := strings.Cut(line, "=")
+		if !ok || strings.TrimSpace(k) != "OLR_TOKEN" {
+			continue
+		}
+		v = strings.TrimSpace(v)
+		if len(v) >= 2 && ((v[0] == '"' && v[len(v)-1] == '"') || (v[0] == '\'' && v[len(v)-1] == '\'')) {
+			v = v[1 : len(v)-1]
+		}
+		return strings.TrimSpace(v)
+	}
+	return ""
+}
+
+func replaceEnvVar(env []string, key, value string) []string {
+	out := make([]string, 0, len(env)+1)
+	replaced := false
+	for _, entry := range env {
+		k, _, ok := strings.Cut(entry, "=")
+		match := ok && (k == key || (runtime.GOOS == "windows" && strings.EqualFold(k, key)))
+		if match {
+			if !replaced {
+				out = append(out, key+"="+value)
+				replaced = true
+			}
+			continue
+		}
+		out = append(out, entry)
+	}
+	if !replaced {
+		out = append(out, key+"="+value)
+	}
+	return out
 }
 
 func normalizeRouterBaseURL(raw string, allowHTTP bool) (string, error) {
@@ -121,22 +171,15 @@ func tomlStr(v string) string {
 	return string(b)
 }
 
-func codexCLIArgs(baseURL, catalogPath, model string, forwarded []string) []string {
-	pairs := [][2]string{
-		{"model", tomlStr(model)},
-		{"model_provider", tomlStr("olr")},
-		{"model_catalog_json", tomlStr(catalogPath)},
-		{"model_providers.olr.name", tomlStr("Open LLM Router")},
-		{"model_providers.olr.base_url", tomlStr(baseURL)},
-		{"model_providers.olr.wire_api", tomlStr("responses")},
-		{"model_providers.olr.env_key", tomlStr("OLR_TOKEN")},
-		{"model_providers.olr.requires_openai_auth", "false"},
+func windowsCodexAppInstallDir() string {
+	if runtime.GOOS != "windows" {
+		return ""
 	}
-	args := make([]string, 0, len(pairs)*2+len(forwarded))
-	for _, kv := range pairs {
-		args = append(args, "-c", kv[0]+"="+kv[1])
+	out, err := exec.Command("powershell", "-NoProfile", "-Command", "(Get-AppxPackage OpenAI.Codex | Select-Object -First 1).InstallLocation").Output()
+	if err != nil {
+		return ""
 	}
-	return append(args, forwarded...)
+	return strings.TrimSpace(string(out))
 }
 
 func findCodexBinary(override string) (string, error) {
@@ -152,8 +195,35 @@ func findCodexBinary(override string) (string, error) {
 				return p, nil
 			}
 		}
+		if installDir := windowsCodexAppInstallDir(); installDir != "" {
+			bundled := filepath.Join(installDir, "app", "resources", "codex.exe")
+			if st, err := os.Stat(bundled); err == nil && !st.IsDir() {
+				return bundled, nil
+			}
+		}
 	}
-	return "", errors.New("Codex CLI not found in PATH; install Codex CLI, set -codex-bin / OLR_CODEX_BIN, or use -setup for Codex Desktop")
+	return "", errors.New("Codex CLI not found in PATH or Windows Codex app package; install Codex, set -codex-bin / OLR_CODEX_BIN, or use -setup")
+}
+
+func findCodexDesktopBinary(override string) (string, error) {
+	if strings.TrimSpace(override) != "" {
+		return override, nil
+	}
+	switch runtime.GOOS {
+	case "windows":
+		if installDir := windowsCodexAppInstallDir(); installDir != "" {
+			exe := filepath.Join(installDir, "app", "Codex.exe")
+			if st, err := os.Stat(exe); err == nil && !st.IsDir() {
+				return exe, nil
+			}
+		}
+	case "darwin":
+		exe := "/Applications/Codex.app/Contents/MacOS/Codex"
+		if st, err := os.Stat(exe); err == nil && !st.IsDir() {
+			return exe, nil
+		}
+	}
+	return "", errors.New("Codex Desktop binary not found; pass -codex-bin / OLR_CODEX_BIN or launch CLI without -desktop")
 }
 
 const (
@@ -161,7 +231,7 @@ const (
 	olrBlockEnd   = "# END OPEN-LLM-ROUTER"
 )
 
-func setupCodexFilesInDir(codexDir, baseURL, model string, catalogBytes []byte) (configPath, catalogPath string, err error) {
+func setupCodexFilesInDir(codexDir, baseURL, token, model string, catalogBytes []byte) (configPath, catalogPath string, err error) {
 	if err = os.MkdirAll(codexDir, 0700); err != nil {
 		return "", "", err
 	}
@@ -198,12 +268,13 @@ func setupCodexFilesInDir(codexDir, baseURL, model string, catalogBytes []byte) 
 		"model = " + tomlStr(model),
 		`model_provider = "olr"`,
 		"model_catalog_json = " + tomlStr(tomlCatalog),
+		`web_search = "disabled"`,
 		"",
 		"[model_providers.olr]",
 		`name = "Open LLM Router"`,
 		"base_url = " + tomlStr(baseURL),
-		`env_key = "OLR_TOKEN"`,
 		`wire_api = "responses"`,
+		"experimental_bearer_token = " + tomlStr(token),
 		"requires_openai_auth = false",
 		olrBlockEnd,
 	}, "\n")
@@ -212,8 +283,6 @@ func setupCodexFilesInDir(codexDir, baseURL, model string, catalogBytes []byte) 
 	if existing == "" {
 		final = topBlock + "\n"
 	} else {
-		// Place top-level keys before any existing [tables] if no [table] starts at top,
-		// or append cleanly if existing config has its own top-level settings.
 		final = topBlock + "\n\n" + existing + "\n"
 	}
 	if err = os.WriteFile(configPath, []byte(final), 0600); err != nil {
@@ -223,13 +292,21 @@ func setupCodexFilesInDir(codexDir, baseURL, model string, catalogBytes []byte) 
 }
 
 func runCodex(args []string) error {
+	home, homeErr := os.UserHomeDir()
+	defaultCodexHome := ""
+	if homeErr == nil && home != "" {
+		defaultCodexHome = filepath.Join(home, ".codex-olr")
+	}
+
 	fs := flag.NewFlagSet("codex", flag.ContinueOnError)
 	urlFlag := fs.String("url", firstNonEmpty(os.Getenv("OLR_URL"), os.Getenv("OPENLLMROUTER_URL"), "http://127.0.0.1:8080"), "Open LLM Router URL")
-	tokenFlag := fs.String("token", firstNonEmpty(os.Getenv("OLR_TOKEN"), os.Getenv("OPENLLMROUTER_API_KEY")), "Router bearer token (defaults to OLR_TOKEN)")
+	tokenFlag := fs.String("token", firstNonEmpty(os.Getenv("OLR_TOKEN"), os.Getenv("OPENLLMROUTER_API_KEY")), "Router bearer token (defaults to OLR_TOKEN or .env)")
 	modelFlag := fs.String("model", firstNonEmpty(os.Getenv("OLR_MODEL")), "Model or Auto Mode slug (defaults to auto)")
 	allowHTTP := fs.Bool("allow-http", os.Getenv("OLR_ALLOW_HTTP") == "1" || os.Getenv("OPENLLMROUTER_ALLOW_HTTP") == "1", "Allow non-loopback HTTP router URL")
-	codexBin := fs.String("codex-bin", firstNonEmpty(os.Getenv("OLR_CODEX_BIN"), os.Getenv("OPENLLMROUTER_CODEX_BIN")), "Explicit path to codex CLI binary")
-	setupOnly := fs.Bool("setup", false, "Write ~/.codex/config.toml and ~/.codex/olr-models.json for Codex Desktop/CLI without launching")
+	codexBin := fs.String("codex-bin", firstNonEmpty(os.Getenv("OLR_CODEX_BIN"), os.Getenv("OPENLLMROUTER_CODEX_BIN")), "Explicit path to codex CLI or Desktop binary")
+	codexHomeFlag := fs.String("codex-home", firstNonEmpty(os.Getenv("OLR_CODEX_HOME"), defaultCodexHome), "Isolated CODEX_HOME directory used for launching (leaves ~/.codex untouched)")
+	desktop := fs.Bool("desktop", false, "Launch Codex Desktop app in isolated CODEX_HOME instead of CLI")
+	setupOnly := fs.Bool("setup", false, "Write ~/.codex/config.toml and ~/.codex/olr-models.json permanently without launching")
 	fs.Usage = func() {
 		fmt.Fprintf(os.Stderr, "Usage: olr codex [flags] [-- codex-args...]\n\nFlags:\n")
 		fs.PrintDefaults()
@@ -240,9 +317,9 @@ func runCodex(args []string) error {
 		}
 		return err
 	}
-	token := strings.TrimSpace(*tokenFlag)
+	token := firstNonEmpty(*tokenFlag, readDotEnvToken(".env"))
 	if token == "" {
-		return errors.New("set OLR_TOKEN (or pass -token) to your Open LLM Router access token")
+		return errors.New("set OLR_TOKEN (or pass -token / define OLR_TOKEN in .env) to your Open LLM Router access token")
 	}
 	baseURL, err := normalizeRouterBaseURL(*urlFlag, *allowHTTP)
 	if err != nil {
@@ -258,23 +335,54 @@ func runCodex(args []string) error {
 	}
 
 	if *setupOnly {
-		home, err := os.UserHomeDir()
+		if home == "" {
+			if homeErr != nil {
+				return homeErr
+			}
+			return errors.New("could not determine user home directory")
+		}
+		cfgPath, catPath, err := setupCodexFilesInDir(filepath.Join(home, ".codex"), baseURL, token, model, catalogBytes)
 		if err != nil {
 			return err
 		}
-		cfgPath, catPath, err := setupCodexFilesInDir(filepath.Join(home, ".codex"), baseURL, model, catalogBytes)
-		if err != nil {
-			return err
-		}
-		fmt.Printf("Open LLM Router configured for Codex (%d models, default: %s)\n", len(slugs), model)
+		fmt.Printf("Open LLM Router permanently configured for Codex (%d models, default: %s)\n", len(slugs), model)
 		fmt.Printf("  Config:  %s\n", cfgPath)
 		fmt.Printf("  Catalog: %s\n", catPath)
-		if runtime.GOOS == "windows" {
-			fmt.Println("\nIf using Codex Desktop, ensure OLR_TOKEN is set in your Windows user environment and restart Codex:")
-			fmt.Println(`  [Environment]::SetEnvironmentVariable("OLR_TOKEN", "<your-token>", "User")`)
-		} else {
-			fmt.Println("\nEnsure OLR_TOKEN is exported in your shell before starting Codex.")
+		fmt.Println("\nRestart Codex Desktop/CLI to load the updated catalog. Your previous config was backed up to config.toml.bak.")
+		return nil
+	}
+
+	codexHome := strings.TrimSpace(*codexHomeFlag)
+	if codexHome == "" {
+		return errors.New("could not determine isolated CODEX_HOME; pass -codex-home")
+	}
+	cfgPath, catPath, err := setupCodexFilesInDir(codexHome, baseURL, token, model, catalogBytes)
+	if err != nil {
+		return err
+	}
+	childEnv := replaceEnvVar(os.Environ(), "CODEX_HOME", codexHome)
+	childEnv = replaceEnvVar(childEnv, "OLR_TOKEN", token)
+
+	if *desktop {
+		bin, err := findCodexDesktopBinary(*codexBin)
+		if err != nil {
+			return err
 		}
+		userDataDir := filepath.Join(codexHome, "desktop-user-data")
+		if err := os.MkdirAll(userDataDir, 0700); err != nil {
+			return err
+		}
+		cmdArgs := append([]string{"--user-data-dir=" + userDataDir}, fs.Args()...)
+		cmd := exec.Command(bin, cmdArgs...)
+		cmd.Env = childEnv
+		if err := cmd.Start(); err != nil {
+			return err
+		}
+		fmt.Printf("Open LLM Router: launched isolated Codex Desktop (%d models, default: %s)\n", len(slugs), model)
+		fmt.Printf("  CODEX_HOME: %s\n", codexHome)
+		fmt.Printf("  Config:     %s\n", cfgPath)
+		fmt.Printf("  Catalog:    %s\n", catPath)
+		fmt.Println("  Your default ~/.codex profile was NOT modified.")
 		return nil
 	}
 
@@ -282,23 +390,12 @@ func runCodex(args []string) error {
 	if err != nil {
 		return err
 	}
-	tmpDir, err := os.MkdirTemp("", "olr-codex-*")
-	if err != nil {
-		return err
-	}
-	defer os.RemoveAll(tmpDir)
-	catPath := filepath.Join(tmpDir, "models.json")
-	if err := os.WriteFile(catPath, catalogBytes, 0600); err != nil {
-		return err
-	}
-
-	fmt.Printf("Open LLM Router: %d models ready, default %s\n", len(slugs), model)
-	cmdArgs := codexCLIArgs(baseURL, catPath, model, fs.Args())
-	cmd := exec.Command(bin, cmdArgs...)
+	fmt.Printf("Open LLM Router: %d models ready, default %s (isolated CODEX_HOME: %s)\n", len(slugs), model, codexHome)
+	cmd := exec.Command(bin, fs.Args()...)
 	cmd.Stdin = os.Stdin
 	cmd.Stdout = os.Stdout
 	cmd.Stderr = os.Stderr
-	cmd.Env = append(os.Environ(), "OLR_TOKEN="+token)
+	cmd.Env = childEnv
 	if err := cmd.Run(); err != nil {
 		var exitErr *exec.ExitError
 		if errors.As(err, &exitErr) {

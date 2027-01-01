@@ -60,7 +60,7 @@ func fields(s string) map[string]bool {
 }
 
 var chatFields = fields("model messages stream stream_options tools tool_choice parallel_tool_calls temperature top_p max_tokens max_completion_tokens stop response_format seed frequency_penalty presence_penalty n reasoning_effort logprobs top_logprobs logit_bias user metadata")
-var responseFields = fields("model input instructions stream tools tool_choice parallel_tool_calls temperature top_p max_output_tokens text reasoning include metadata previous_response_id store background truncation prompt_cache_key safety_identifier")
+var responseFields = fields("model input instructions stream tools tool_choice parallel_tool_calls temperature top_p max_output_tokens text reasoning include metadata client_metadata previous_response_id store background truncation prompt_cache_key safety_identifier")
 
 func parseRequest(body []byte, responses bool) (parsed, error) {
 	m, e := parseObject(body)
@@ -99,7 +99,7 @@ func parseRequest(body []byte, responses bool) (parsed, error) {
 		}
 		for _, t := range a {
 			o := asObject(t)
-			if stringField(o, "type") != "function" && !(responses && stringField(o, "type") == "custom") {
+			if stringField(o, "type") != "function" && !(responses && (stringField(o, "type") == "custom" || stringField(o, "type") == "namespace")) {
 				return p, errors.New("only client function/custom tools are allowed; hosted tools disabled")
 			}
 			if e := validateTool(o, responses); e != nil {
@@ -256,19 +256,13 @@ func inspectContent(v any, r *core.Requirements, response bool) error {
 }
 func bridgeRequest(m object) (object, error) {
 	// Deliberately limited to stateless text/image and client function tools.
-	if len(asArray(m["include"])) > 0 {
-		if r := asObject(m["reasoning"]); r != nil && stringField(r, "effort") != "" && stringField(r, "effort") != "none" {
-			return nil, errors.New("encrypted reasoning output requires native Responses")
-		}
-	}
+	// include (reasoning.encrypted_content) and reasoning.summary are treated as
+	// best-effort hints ignored by the Chat Completions bridge.
 	// prompt_cache_key is a caching hint, not output semantics; the bridge intentionally does not forward it.
 	for _, k := range []string{"safety_identifier"} {
 		if m[k] != nil {
 			return nil, fmt.Errorf("%s requires native Responses", k)
 		}
-	}
-	if r := asObject(m["reasoning"]); r != nil && stringField(r, "summary") != "" && stringField(r, "summary") != "none" {
-		return nil, errors.New("reasoning summaries need a native Responses endpoint")
 	}
 	if v := stringField(m, "truncation"); v != "" && v != "disabled" {
 		return nil, errors.New("automatic truncation needs native Responses")
@@ -377,7 +371,14 @@ func bridgeRequest(m object) (object, error) {
 		tools := []any{}
 		for _, item := range asArray(v) {
 			t := asObject(item)
-			if stringField(t, "type") != "function" {
+			switch stringField(t, "type") {
+			case "namespace":
+				// Codex v0.180.0 groups optional internal tools (message_user,
+				// multi_agent_v1, goals) in namespace wrappers; skip them when
+				// bridging to Chat Completions.
+				continue
+			case "function":
+			default:
 				return nil, errors.New("custom tools require native Responses; bridge supports function tools only")
 			}
 			f := object{}
@@ -391,7 +392,9 @@ func bridgeRequest(m object) (object, error) {
 			}
 			tools = append(tools, object{"type": "function", "function": f})
 		}
-		out["tools"] = tools
+		if len(tools) > 0 {
+			out["tools"] = tools
+		}
 	}
 	if v, ok := m["tool_choice"]; ok {
 		if t := asObject(v); t != nil {
